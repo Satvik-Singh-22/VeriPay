@@ -1,0 +1,69 @@
+policy_version: 2
+
+confidence:
+  accept_at_or_above: 0.90        # accepted
+  review_band_low: 0.75           # 0.75-0.90: accepted but flagged; any critical field here forces NEEDS_REVIEW
+  # below 0.75: treated as missing
+  critical_fields:
+    - vendor.name
+    - invoice_number
+    - invoice_date
+    - currency
+    - grand_total
+    - po_number        # only when present on the invoice
+    - line_items[].quantity
+    - line_items[].line_total
+
+required_fields:
+  - vendor.name
+  - invoice_number
+  - invoice_date
+  - currency
+  - grand_total
+
+supported_document_types: [invoice]
+
+tolerances:
+  invoice_total_vs_expected:
+    auto_approve_abs: 50
+    auto_approve_pct: 0.5
+    high_severity_pct: 5           # AMOUNT_VARIANCE_HIGH above this percentage
+  unit_price_vs_po:
+    auto_approve_abs: 1
+    auto_approve_pct: 0.5
+  line_arithmetic_abs: 1           # qty * price vs line total, per line
+  invoice_arithmetic_abs: 5        # components vs declared total
+  quantity_over_remaining_pct: 0   # configurable per item class
+  cumulative_over_po_value: 0
+
+po_matching:
+  min_score: 0.80
+  min_lead_over_second: 0.15
+  weights:                         # tune using fixtures; log the breakdown
+    sku: 0.30
+    description: 0.20
+    quantity: 0.15
+    unit_price: 0.15
+    date_proximity: 0.05
+    total_amount: 0.15
+
+duplicates:
+  invoice_number_normalisation: [uppercase, strip_non_alphanumeric, strip_leading_zeros_in_numeric_part]
+  consider_states: [approved, in_review]
+
+reservations:
+  provisional_for_review: true
+  provisional_expiry_days: 14
+  on_expiry: release               # release the provisional reservation and balance
+
+approval:
+  second_approver_threshold: 100000
+
+intake:
+  max_file_mb: 10
+
+rules:                             # severity per rule id: review | reject
+  VENDOR_BLOCKED: reject
+  PO_CANCELLED: reject
+  DUPLICATE_CONFIRMED: reject
+  # all others default to review

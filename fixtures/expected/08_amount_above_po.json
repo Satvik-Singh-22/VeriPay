@@ -1,0 +1,20 @@
+{
+  "fixture_id": "amount_above_po",
+  "spec_row": 8,
+  "spec_description": "Amount well above PO",
+  "documents": [
+    {
+      "document": "amount_above_po.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "AMOUNT_VARIANCE_HIGH"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

@@ -1,0 +1,20 @@
+{
+  "fixture_id": "tax_inclusive_variance",
+  "spec_row": 5,
+  "spec_description": "PO subtotal 10,000, tax 1,800, expected 11,800; invoice tax-inclusive total 11,802 (edge case 4)",
+  "documents": [
+    {
+      "document": "tax_inclusive_variance.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      }
+    }
+  ],
+  "notes": "Variance of 2 is inside the absolute and percentage tolerances and must be explained.",
+  "stub": true
+}

@@ -1,0 +1,22 @@
+{
+  "fixture_id": "duplicate_rescan",
+  "spec_row": 4,
+  "spec_description": "Same invoice rescanned/compressed; INV-1042 vs INV 1042 (edge case 3)",
+  "documents": [
+    {
+      "document": "duplicate_rescan.pdf",
+      "expected": {
+        "decisions": [
+          "REJECTED",
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "DUPLICATE_CONFIRMED",
+          "DUPLICATE_LIKELY"
+        ]
+      }
+    }
+  ],
+  "notes": "Exact duplicate is REJECTED; a likely duplicate with a different hash is NEEDS_REVIEW.",
+  "stub": true
+}

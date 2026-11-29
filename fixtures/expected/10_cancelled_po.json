@@ -1,0 +1,20 @@
+{
+  "fixture_id": "cancelled_po",
+  "spec_row": 10,
+  "spec_description": "Cancelled PO",
+  "documents": [
+    {
+      "document": "cancelled_po.pdf",
+      "expected": {
+        "decisions": [
+          "REJECTED"
+        ],
+        "reason_codes": [
+          "PO_CANCELLED"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

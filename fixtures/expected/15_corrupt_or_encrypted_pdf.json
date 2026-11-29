@@ -1,0 +1,20 @@
+{
+  "fixture_id": "corrupt_or_encrypted_pdf",
+  "spec_row": 15,
+  "spec_description": "Corrupt or encrypted PDF",
+  "documents": [
+    {
+      "document": "corrupt_or_encrypted.pdf",
+      "expected": {
+        "decisions": [
+          "REJECTED"
+        ],
+        "reason_codes": [
+          "INPUT_UNREADABLE_FILE"
+        ]
+      }
+    }
+  ],
+  "notes": "Clear intake failure; preserve the original file.",
+  "stub": true
+}

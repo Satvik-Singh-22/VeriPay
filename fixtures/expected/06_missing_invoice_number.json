@@ -1,0 +1,20 @@
+{
+  "fixture_id": "missing_invoice_number",
+  "spec_row": 6,
+  "spec_description": "Missing invoice number",
+  "documents": [
+    {
+      "document": "missing_invoice_number.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "FIELD_MISSING"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

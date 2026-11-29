@@ -1,0 +1,20 @@
+{
+  "fixture_id": "credit_note",
+  "spec_row": 13,
+  "spec_description": "Credit note",
+  "documents": [
+    {
+      "document": "credit_note.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "DOC_TYPE_UNSUPPORTED"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

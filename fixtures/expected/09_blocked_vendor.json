@@ -1,0 +1,20 @@
+{
+  "fixture_id": "blocked_vendor",
+  "spec_row": 9,
+  "spec_description": "Blocked vendor",
+  "documents": [
+    {
+      "document": "blocked_vendor.pdf",
+      "expected": {
+        "decisions": [
+          "REJECTED"
+        ],
+        "reason_codes": [
+          "VENDOR_BLOCKED"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

@@ -1,0 +1,31 @@
+{
+  "fixture_id": "concurrent_invoices",
+  "spec_row": 16,
+  "spec_description": "Two concurrent invoices on one PO",
+  "documents": [
+    {
+      "document": "concurrent_invoice_a.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      }
+    },
+    {
+      "document": "concurrent_invoice_b.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "PO_EXHAUSTED"
+        ]
+      }
+    }
+  ],
+  "notes": "Only one invoice may reserve the balance; the outcome depends on serialisation order.",
+  "stub": true
+}

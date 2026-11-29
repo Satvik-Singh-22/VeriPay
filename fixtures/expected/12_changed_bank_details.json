@@ -1,0 +1,20 @@
+{
+  "fixture_id": "changed_bank_details",
+  "spec_row": 12,
+  "spec_description": "Changed bank details",
+  "documents": [
+    {
+      "document": "changed_bank_details.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "BANK_DETAILS_CHANGED"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

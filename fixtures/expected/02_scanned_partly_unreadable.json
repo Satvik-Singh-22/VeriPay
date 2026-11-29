@@ -1,0 +1,22 @@
+{
+  "fixture_id": "scanned_partly_unreadable",
+  "spec_row": 2,
+  "spec_description": "Scanned, partly unreadable invoice number, missing PO, unclear total, distorted vendor name (edge case 1)",
+  "documents": [
+    {
+      "document": "scanned_partly_unreadable.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "FIELD_MISSING",
+          "FIELD_LOW_CONFIDENCE",
+          "PO_NOT_FOUND"
+        ]
+      }
+    }
+  ],
+  "notes": "No value may be invented; unreadable fields stay null and force review.",
+  "stub": true
+}

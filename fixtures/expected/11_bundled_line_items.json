@@ -1,0 +1,22 @@
+{
+  "fixture_id": "bundled_line_items",
+  "spec_row": 11,
+  "spec_description": "Bundled line items",
+  "documents": [
+    {
+      "document": "bundled_line_items.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED",
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED",
+          "LINE_UNMATCHED"
+        ]
+      }
+    }
+  ],
+  "notes": "Aggregate matching may pass or require review with a note.",
+  "stub": true
+}

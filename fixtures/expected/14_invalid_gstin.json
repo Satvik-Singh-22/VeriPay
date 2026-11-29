@@ -1,0 +1,20 @@
+{
+  "fixture_id": "invalid_gstin",
+  "spec_row": 14,
+  "spec_description": "Invalid GSTIN",
+  "documents": [
+    {
+      "document": "invalid_gstin.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "TAX_INVALID"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}

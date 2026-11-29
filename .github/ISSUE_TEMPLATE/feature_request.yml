@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest a capability or improvement for VeriPay
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        VeriPay recommends and records decisions; it must never release or trigger payments.
+        Please keep that boundary in mind when proposing features.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or business problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you would like.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches, workarounds, or prior art.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Ingestion and extraction
+        - Normalisation
+        - Evidence and matching
+        - Decision engine
+        - Review workflow
+        - Dashboard and reporting
+        - Database and migrations
+        - Policy and configuration
+        - Documentation and tooling
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and pull requests.
+          required: true
+        - label: This request does not require VeriPay to release or trigger a payment.
+          required: true

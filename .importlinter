@@ -1,0 +1,38 @@
+[importlinter]
+root_packages =
+    app
+
+[importlinter:contract:decision-independence]
+name = Decision layer independence
+type = forbidden
+source_modules =
+    app.decision
+forbidden_modules =
+    app.db
+    app.extraction
+    app.ocr
+    app.api
+
+[importlinter:contract:extraction-independence]
+name = Extraction layer independence
+type = forbidden
+source_modules =
+    app.extraction
+forbidden_modules =
+    app.decision
+    app.evidence
+
+[importlinter:contract:contracts-neutrality]
+name = Contracts layer neutrality
+type = forbidden
+source_modules =
+    app.contracts
+forbidden_modules =
+    app.db
+    app.extraction
+    app.ocr
+    app.evidence
+    app.decision
+    app.api
+    app.pipeline
+    app.policy

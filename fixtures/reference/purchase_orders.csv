@@ -1,0 +1,10 @@
+po_number,vendor_id,po_date,status,currency,tax_basis,total_value
+PO-50021,V-001,2026-11-01,open,INR,exclusive,59000
+PO-100000,V-001,2026-11-05,open,INR,exclusive,100000
+PO-11800,V-001,2026-11-10,open,INR,exclusive,11800
+PO-70001,V-002,2026-11-12,open,INR,exclusive,25000
+PO-CLOSED,V-001,2026-10-01,closed,INR,exclusive,15000
+PO-CANCELLED,V-003,2026-10-15,cancelled,INR,exclusive,30000
+PO-INCLUSIVE,V-004,2026-11-18,open,INR,inclusive,23600
+PO-AMBIG-A,V-001,2026-11-20,open,INR,exclusive,12000
+PO-AMBIG-B,V-001,2026-11-21,open,INR,exclusive,12120

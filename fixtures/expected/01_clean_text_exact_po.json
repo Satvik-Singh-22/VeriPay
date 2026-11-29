@@ -1,0 +1,20 @@
+{
+  "fixture_id": "clean_text_exact_po",
+  "spec_row": 1,
+  "spec_description": "Clean text invoice, exact PO",
+  "documents": [
+    {
+      "document": "clean_text_exact_po.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      }
+    }
+  ],
+  "notes": null,
+  "stub": true
+}
