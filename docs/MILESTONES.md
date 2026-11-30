@@ -211,8 +211,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T0.3, T2.2. Spec: s8.3, s8.4.
 - Remaining balance equals PO value (and line quantities) minus active and provisional reservations. Lock the PO row in a transaction, compute, reserve. Provisional reservations for NEEDS_REVIEW invoices expire per policy; rejection or reversal releases them.
 - **Acceptance:** 60,000 then 40,000 against 1,00,000 both reserve; a further 10,000 sees zero remaining; a **concurrency test** with two simultaneous invoices on one PO shows only one reserves the balance; expiry and release tests.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/evidence/reservations.py`; 4 tests pass, concurrency x20 pass.
 ### T2.5 Pure decision engine (write tests first)
 - Depends on: T2.1 to T2.4. Spec: s5, s9, hard rules 2 and 3.
 - Implement `decide(invoice, evidence, policy) -> DecisionResult` with one rule function per rule id. Evaluate all rules; most severe outcome wins. Financial rules recompute the expected total from PO price, invoiced quantity and tax; support tax-inclusive vs exclusive; apply absolute AND percentage tolerances.
