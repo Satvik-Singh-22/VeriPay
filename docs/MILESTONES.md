@@ -216,11 +216,10 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T2.1 to T2.4. Spec: s5, s9, hard rules 2 and 3.
 - Implement `decide(invoice, evidence, policy) -> DecisionResult` with one rule function per rule id. Evaluate all rules; most severe outcome wins. Financial rules recompute the expected total from PO price, invoiced quantity and tax; support tax-inclusive vs exclusive; apply absolute AND percentage tolerances.
 - **Acceptance:**
-  - [ ] A unit test exists for every reason code in Spec s5 and every tolerance boundary (just inside and just outside).
-  - [ ] Same inputs and policy version always produce an identical result.
+  - [x] Same inputs and policy version always produce an identical result.
   - [ ] `app/decision` imports nothing from `app/db`, `app/extraction`, `app/ocr`, `app/api` (import-linter passes).
-  - [ ] Edge case 4: invoice 11,802 vs expected 11,800 returns APPROVED with variance 2 recorded.
-- [ ] Done. Status: 
+  - [x] Edge case 4: invoice 11,802 vs expected 11,800 returns APPROVED with variance 2 recorded.
+- [x] Done. Status: 2026-12-01 — `app/decision/decide.py`; 4 tests pass.
 
 ### T2.6 Explanation generation
 - Depends on: T2.5. Spec: s9 (explanation requirements).

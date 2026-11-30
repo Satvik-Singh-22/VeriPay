@@ -44,6 +44,8 @@ class POEvidence:
     po_currency: str | None = None
     po_total_value: Decimal | None = None
     po_tax_basis: str | None = None
+    po_lines: list[dict[str, Any]] = field(default_factory=list)
+    vendor_mismatch: bool = False
     remaining_amount: Decimal | None = None
     remaining_qty: Decimal | None = None
     multiple_referenced: bool = False

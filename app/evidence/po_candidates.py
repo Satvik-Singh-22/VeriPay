@@ -116,6 +116,11 @@ async def gather_po_candidates(
             evidence.po_currency = po.currency
             evidence.po_total_value = po.total_value
             evidence.po_tax_basis = po.tax_basis
+            lstmt = select(POLine).where(POLine.po_number == po.po_number)
+            lines = list((await session.execute(lstmt)).scalars().all())
+            evidence.po_lines = [{"sku": l.sku, "description": l.description, "ordered_qty": float(l.ordered_qty), "unit_price": float(l.unit_price), "tax_rate": float(l.tax_rate)} for l in lines]
+            if vendor_id is not None and po.vendor_id != vendor_id:
+                evidence.vendor_mismatch = True
             cand = POCandidate(
                 po_number=po.po_number,
                 score=1.0,
@@ -176,6 +181,11 @@ async def gather_po_candidates(
                 evidence.po_currency = selected_po_obj.currency
                 evidence.po_total_value = selected_po_obj.total_value
                 evidence.po_tax_basis = selected_po_obj.tax_basis
+                lstmt = select(POLine).where(POLine.po_number == selected_po_obj.po_number)
+                lines = list((await session.execute(lstmt)).scalars().all())
+                evidence.po_lines = [{"sku": l.sku, "description": l.description, "ordered_qty": float(l.ordered_qty), "unit_price": float(l.unit_price), "tax_rate": float(l.tax_rate)} for l in lines]
+                if vendor_id is not None and selected_po_obj.vendor_id != vendor_id:
+                    evidence.vendor_mismatch = True
             else:
                 evidence.ambiguous = True
         else:
