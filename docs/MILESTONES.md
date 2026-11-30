@@ -201,8 +201,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T2.1. Spec: s9.2, s4 (policy).
 - Exact PO lookup first; otherwise vendor's open POs scored by SKU, description, quantity, unit price, date proximity and total with weights from policy. Persist candidates with score breakdown and selection basis. Apply the minimum score and lead-over-second rule.
 - **Acceptance:** ambiguous two-PO fixture yields no auto-selection; an inferred match is labelled `inferred`; no PO number outside the PO table can ever be selected.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/evidence/po_candidates.py`; 3 tests pass.
 ### T2.3 Duplicate detection
 - Depends on: T1.6. Spec: s9.1.
 - Compare vendor, normalised invoice number, date, total, currency, PO and file hash against approved and pending-review invoices. Classify exact, likely, number reuse, possible.
