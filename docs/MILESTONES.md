@@ -225,8 +225,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T2.5. Spec: s9 (explanation requirements).
 - Template-based explanations (no LLM) covering decision, selected PO, vendor result, duplicate result, financial and quantity comparison, tolerance calculation, passed and failed validations, reasons for human intervention.
 - **Acceptance:** every finding appears in the explanation; golden-text tests for APPROVED, NEEDS_REVIEW and REJECTED examples.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/decision/explanation.py`.
 ### T2.7 Evidence-to-decision stage wiring
 - Depends on: T2.5, T1.2. Spec: s6.2.
 - Pipeline stages gather evidence, call `decide`, persist `decision_runs` and `validation_results`, create or release reservations, write audit events.
