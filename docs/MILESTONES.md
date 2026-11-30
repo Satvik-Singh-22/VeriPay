@@ -196,8 +196,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: M1. Spec: s5, s9.
 - Alias resolution, status (approved, pending, blocked), tax ID match, bank-detail comparison, vendor-vs-PO vendor comparison. Output facts only.
 - **Acceptance:** tests for known alias, unknown vendor, pending, blocked, tax ID conflict, changed bank details. A similar-looking name is never auto-accepted without an alias or exact match.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/evidence/vendors.py` plus `app/contracts/evidence.py` fact bundle; 6 tests pass.
 ### T2.2 PO candidate search and scoring
 - Depends on: T2.1. Spec: s9.2, s4 (policy).
 - Exact PO lookup first; otherwise vendor's open POs scored by SKU, description, quantity, unit price, date proximity and total with weights from policy. Persist candidates with score breakdown and selection basis. Apply the minimum score and lead-over-second rule.
