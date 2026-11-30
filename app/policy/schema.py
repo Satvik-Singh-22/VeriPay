@@ -43,9 +43,7 @@ class ConfidencePolicy(BaseModel):
     @model_validator(mode="after")
     def _validate_band_order(self) -> ConfidencePolicy:
         if self.review_band_low >= self.accept_at_or_above:
-            raise ValueError(
-                "review_band_low must be strictly less than accept_at_or_above"
-            )
+            raise ValueError("review_band_low must be strictly less than accept_at_or_above")
         return self
 
     @field_validator("critical_fields")
@@ -71,9 +69,7 @@ class InvoiceTotalTolerance(TolerancePair):
     @model_validator(mode="after")
     def _validate_high_severity_order(self) -> InvoiceTotalTolerance:
         if self.high_severity_pct < self.auto_approve_pct:
-            raise ValueError(
-                "high_severity_pct must be greater than or equal to auto_approve_pct"
-            )
+            raise ValueError("high_severity_pct must be greater than or equal to auto_approve_pct")
         return self
 
 
@@ -207,9 +203,7 @@ class RulesPolicy(BaseModel):
         if self.model_extra:
             for rule_id, severity in self.model_extra.items():
                 if rule_id not in REASON_CODES:
-                    raise ValueError(
-                        f"Unknown rule id {rule_id!r}; expected a Spec s5 reason code"
-                    )
+                    raise ValueError(f"Unknown rule id {rule_id!r}; expected a Spec s5 reason code")
                 if not isinstance(severity, str) or severity not in _VALID_RULE_SEVERITIES:
                     raise ValueError(
                         f"Invalid severity {severity!r} for rule {rule_id!r}; "
@@ -252,9 +246,7 @@ class Policy(BaseModel):
 
     @field_validator("supported_document_types")
     @classmethod
-    def _validate_supported_document_types(
-        cls, value: list[DocumentType]
-    ) -> list[DocumentType]:
+    def _validate_supported_document_types(cls, value: list[DocumentType]) -> list[DocumentType]:
         if not value:
             raise ValueError("supported_document_types must contain at least one type")
         if len(value) != len(set(value)):

@@ -121,9 +121,7 @@ def test_invoices_file_sha256_indexed_and_not_unique() -> None:
     assert not sha_col.unique
 
     sha_indexes = [
-        idx
-        for idx in invoices_table.indexes
-        if [c.name for c in idx.columns] == ["file_sha256"]
+        idx for idx in invoices_table.indexes if [c.name for c in idx.columns] == ["file_sha256"]
     ]
     assert len(sha_indexes) == 1
     assert sha_indexes[0].unique is False
@@ -167,10 +165,7 @@ def test_foreign_key_constraints_exist() -> None:
     }
     for table_name, expected_pairs in expected_fks.items():
         table = Base.metadata.tables[table_name]
-        actual_pairs = {
-            (fk.parent.name, fk.target_fullname)
-            for fk in table.foreign_keys
-        }
+        actual_pairs = {(fk.parent.name, fk.target_fullname) for fk in table.foreign_keys}
         assert expected_pairs.issubset(actual_pairs), (
             f"Missing FKs on {table_name}: {expected_pairs - actual_pairs}"
         )

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.decision.result import DecisionResult
 
 
-def generate_explanation(result: DecisionResult, invoice=None, evidence=None) -> str:
+def generate_explanation(result: DecisionResult, invoice: Any = None, evidence: Any = None) -> str:
     lines = []
     lines.append(f"Decision: {result.decision}")
     failed = result.failed()
@@ -28,6 +30,8 @@ def generate_explanation(result: DecisionResult, invoice=None, evidence=None) ->
     return "\n".join(lines)
 
 
-def attach_explanation(result: DecisionResult, invoice=None, evidence=None) -> DecisionResult:
+def attach_explanation(
+    result: DecisionResult, invoice: Any = None, evidence: Any = None
+) -> DecisionResult:
     result.explanation = generate_explanation(result, invoice, evidence)
     return result

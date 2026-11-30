@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from difflib import SequenceMatcher
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,7 +61,11 @@ async def gather_duplicates(
             continue
 
         other_vendor_key = _vendor_key(other_inv)
-        if current_vendor_key is None or other_vendor_key is None or current_vendor_key != other_vendor_key:
+        if (
+            current_vendor_key is None
+            or other_vendor_key is None
+            or current_vendor_key != other_vendor_key
+        ):
             continue
 
         other_number_key = _number_key(other_inv)
@@ -73,27 +76,39 @@ async def gather_duplicates(
 
         matched: list[str] = ["vendor"]
         # amount
-        amount_same = (current_total is not None and other_total is not None and current_total == other_total)
+        amount_same = (
+            current_total is not None and other_total is not None and current_total == other_total
+        )
         if amount_same:
             matched.append("amount")
         # date
-        date_same = (current_date is not None and other_date is not None and current_date == other_date)
+        date_same = (
+            current_date is not None and other_date is not None and current_date == other_date
+        )
         if date_same:
             matched.append("date")
         # number
-        number_same = (current_number_key is not None and other_number_key is not None and current_number_key == other_number_key)
+        number_same = (
+            current_number_key is not None
+            and other_number_key is not None
+            and current_number_key == other_number_key
+        )
         if number_same:
             matched.append("invoice_number")
         # currency
-        currency_same = (current_currency is not None and other_currency is not None and current_currency == other_currency)
+        currency_same = (
+            current_currency is not None
+            and other_currency is not None
+            and current_currency == other_currency
+        )
         if currency_same:
             matched.append("currency")
         # po
-        po_same = (current_po is not None and other_po is not None and current_po == other_po)
+        po_same = current_po is not None and other_po is not None and current_po == other_po
         if po_same:
             matched.append("po")
         # hash
-        hash_same = (file_sha256 is not None and other.file_sha256 == file_sha256)
+        hash_same = file_sha256 is not None and other.file_sha256 == file_sha256
         if hash_same:
             matched.append("file_hash")
 

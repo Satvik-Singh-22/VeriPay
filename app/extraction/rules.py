@@ -28,9 +28,7 @@ _INVOICE_NUMBER_RE = re.compile(
     r"(?i)\b(?:tax\s+)?(?:invoice|inv)\.?\s*(?:no|number|num|#)\.?\s*[:\-]?\s*"
     r"(?P<value>[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*)"
 )
-_INVOICE_DATE_RE = re.compile(
-    r"(?i)\binvoice\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")"
-)
+_INVOICE_DATE_RE = re.compile(r"(?i)\binvoice\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")")
 _DUE_DATE_RE = re.compile(r"(?i)\bdue\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")")
 _PO_RE = re.compile(
     r"(?i)\b(?:p\.?\s*o\.?|purchase\s+order)\.?\s*(?:no|number|num|#)?\.?\s*[:\-]?\s*"
@@ -46,9 +44,7 @@ _GSTIN_RE = re.compile(
 _VENDOR_RE = re.compile(
     r"(?i)\b(?:vendor|supplier|seller|billed\s+by|from)\s*[:\-]\s*(?P<value>[^\n]{2,})"
 )
-_PAYMENT_TERMS_RE = re.compile(
-    r"(?i)\bpayment\s+terms?\s*[:\-]\s*(?P<value>[^\n]+)"
-)
+_PAYMENT_TERMS_RE = re.compile(r"(?i)\bpayment\s+terms?\s*[:\-]\s*(?P<value>[^\n]+)")
 
 _SKIP_VENDOR_LINE = re.compile(
     r"(?i)^(?:tax\s+)?invoice$|^credit\s+note$|^debit\s+note$|^advance$|"
@@ -56,9 +52,7 @@ _SKIP_VENDOR_LINE = re.compile(
     r"^gstin|^po\s*(?:no|number)|^currency|^purchase\s+order"
 )
 
-_SUBTOTAL_LABEL = (
-    r"\b(?:sub\s*total|subtotal|taxable\s+value|net\s+amount|amount\s+before\s+tax)"
-)
+_SUBTOTAL_LABEL = r"\b(?:sub\s*total|subtotal|taxable\s+value|net\s+amount|amount\s+before\s+tax)"
 _DISCOUNT_LABEL = r"\b(?:discount|less)\s*[:\-]?"
 _SHIPPING_LABEL = r"\b(?:shipping|freight|delivery|packing)"
 _TAX_TOTAL_LABEL = r"\b(?:total\s+tax|tax\s+total|gst\s+total|total\s+gst)"
@@ -149,9 +143,7 @@ def _find_first(pages: list[DocumentPage], pattern: re.Pattern[str]) -> _Match |
     return None
 
 
-def _find_amount(
-    pages: list[DocumentPage], label_pattern: str
-) -> _Match | None:
+def _find_amount(pages: list[DocumentPage], label_pattern: str) -> _Match | None:
     pattern = re.compile(rf"(?i)(?:{label_pattern})\s*[:\-]?\s*(?P<value>{_AMOUNT})")
     return _find_first(pages, pattern)
 
@@ -249,9 +241,7 @@ def extract_header(
         for line in page.lines:
             inclusive = detect_tax_inclusive(line.text)
             if inclusive is not None:
-                fields["prices_tax_inclusive"] = _field(
-                    page, line, line.text.strip(), inclusive
-                )
+                fields["prices_tax_inclusive"] = _field(page, line, line.text.strip(), inclusive)
                 break
         if "prices_tax_inclusive" in fields:
             break
@@ -350,9 +340,7 @@ def _header_columns(line: PageLine) -> dict[str, float] | None:
     return columns
 
 
-def _assign_columns(
-    words: list[PageWord], columns: dict[str, float]
-) -> dict[str, list[PageWord]]:
+def _assign_columns(words: list[PageWord], columns: dict[str, float]) -> dict[str, list[PageWord]]:
     ordered = sorted(columns.items(), key=lambda item: item[1])
     cells: dict[str, list[PageWord]] = {key: [] for key in columns}
     for word in words:

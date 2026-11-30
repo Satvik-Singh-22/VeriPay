@@ -9,9 +9,7 @@ from __future__ import annotations
 import re
 from decimal import Decimal, InvalidOperation
 
-_CURRENCY_TOKENS = re.compile(
-    r"(?i)(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp|¥|jpy|aed|sgd)\s*"
-)
+_CURRENCY_TOKENS = re.compile(r"(?i)(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp|¥|jpy|aed|sgd)\s*")
 _PLACEHOLDERS = {"", "-", "--", "n/a", "na", "nil", "none", "null", "not applicable"}
 _TRAILING_MARKERS = re.compile(r"(?i)\s*(?:cr|dr|/-)\s*$")
 _NUMBER_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?$")

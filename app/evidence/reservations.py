@@ -5,9 +5,8 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import POLine, POReservation, PurchaseOrder
@@ -23,7 +22,9 @@ def _lock_for(po_number: str) -> asyncio.Lock:
 
 
 async def _ordered_qty(session: AsyncSession, po_number: str) -> Decimal:
-    stmt = select(func.coalesce(func.sum(POLine.ordered_qty), 0)).where(POLine.po_number == po_number)
+    stmt = select(func.coalesce(func.sum(POLine.ordered_qty), 0)).where(
+        POLine.po_number == po_number
+    )
     val = (await session.execute(stmt)).scalar_one()
     return Decimal(str(val or 0))
 
@@ -88,7 +89,11 @@ async def reserve(
         # lock PO row
         stmt = select(PurchaseOrder).where(PurchaseOrder.po_number == po_number)
         bind = session.bind
-        if bind is not None and getattr(bind, "dialect", None) is not None and bind.dialect.name == "postgresql":
+        if (
+            bind is not None
+            and getattr(bind, "dialect", None) is not None
+            and bind.dialect.name == "postgresql"
+        ):
             stmt = stmt.with_for_update()
         po = (await session.execute(stmt)).scalar_one_or_none()
         if po is None:
@@ -101,7 +106,11 @@ async def reserve(
             return None
 
         expires_at = None
-        if state == "provisional" and policy is not None and policy.reservations.provisional_for_review:
+        if (
+            state == "provisional"
+            and policy is not None
+            and policy.reservations.provisional_for_review
+        ):
             expires_at = now + timedelta(days=policy.reservations.provisional_expiry_days)
 
         reservation = POReservation(
@@ -120,7 +129,9 @@ async def reserve(
         return reservation
 
 
-async def release_for_invoice(session: AsyncSession, invoice_id: str, reason: str | None = None, now: datetime | None = None) -> int:
+async def release_for_invoice(
+    session: AsyncSession, invoice_id: str, reason: str | None = None, now: datetime | None = None
+) -> int:
     if now is None:
         now = datetime.now(timezone.utc)
     stmt = select(POReservation).where(

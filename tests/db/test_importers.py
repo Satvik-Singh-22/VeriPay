@@ -57,9 +57,7 @@ def _write_workbook(path: pathlib.Path) -> pathlib.Path:
     workbook.remove(workbook.active)
     for dataset, sheet_name in EXCEL_SHEETS.items():
         sheet = workbook.create_sheet(sheet_name)
-        with (REFERENCE_DIR / DATASET_FILES[dataset]).open(
-            newline="", encoding="utf-8"
-        ) as handle:
+        with (REFERENCE_DIR / DATASET_FILES[dataset]).open(newline="", encoding="utf-8") as handle:
             for row in csv.reader(handle):
                 sheet.append(row)
     workbook.save(path)

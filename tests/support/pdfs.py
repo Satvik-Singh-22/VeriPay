@@ -92,6 +92,7 @@ def page_image_pdf(source: bytes, *, dpi: int = 200) -> bytes:
     original.close()
     return data
 
+
 def scanned_pdf(*, dpi: int = 200) -> bytes:
     """A single-page image-only scan of the standard invoice."""
     return page_image_pdf(text_pdf(), dpi=dpi)

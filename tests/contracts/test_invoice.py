@@ -221,14 +221,10 @@ def test_invalid_extraction_source_rejected(bad_source: str) -> None:
 def test_extra_keys_are_rejected() -> None:
     """Stray top-level and nested keys fail loudly instead of being dropped."""
     with pytest.raises(ValidationError):
-        CanonicalInvoice.model_validate(
-            {"vendor": {"name": "Acme"}, "unexpected": "value"}
-        )
+        CanonicalInvoice.model_validate({"vendor": {"name": "Acme"}, "unexpected": "value"})
 
     with pytest.raises(ValidationError):
-        CanonicalInvoice.model_validate(
-            {"vendor": {"name": "Acme", "unexpected": "value"}}
-        )
+        CanonicalInvoice.model_validate({"vendor": {"name": "Acme", "unexpected": "value"}})
 
 
 @pytest.mark.parametrize("bad_date", ["15/11/2026", "2026-13-01", "not-a-date"])
@@ -240,9 +236,10 @@ def test_invalid_invoice_date_rejected(bad_date: str) -> None:
 
 def test_bbox_must_be_empty_or_four_numbers() -> None:
     """bbox accepts [] or [x0, y0, x1, y1] only."""
-    assert FieldEvidence(
-        confidence=0.9, page=1, bbox=[], method="parser", source_verified=True
-    ).bbox == []
+    assert (
+        FieldEvidence(confidence=0.9, page=1, bbox=[], method="parser", source_verified=True).bbox
+        == []
+    )
 
     for bad_bbox in ([0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 2.0, 3.0]):
         with pytest.raises(ValidationError, match="bbox must be empty"):
@@ -338,10 +335,7 @@ def test_json_schema_export_and_exported_file() -> None:
 
     # Check exported file on disk matches export_json_schema()
     schema_file = (
-        pathlib.Path(__file__).resolve().parents[2]
-        / "app"
-        / "contracts"
-        / "invoice.schema.json"
+        pathlib.Path(__file__).resolve().parents[2] / "app" / "contracts" / "invoice.schema.json"
     )
     assert schema_file.exists(), f"Missing exported schema at {schema_file}"
     disk_schema = json.loads(schema_file.read_text(encoding="utf-8"))

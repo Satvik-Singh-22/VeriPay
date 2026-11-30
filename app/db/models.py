@@ -61,9 +61,7 @@ class VendorAlias(Base):
     vendor_id: Mapped[str] = mapped_column(
         String, ForeignKey("vendors.vendor_id"), nullable=False, index=True
     )
-    alias_normalised: Mapped[str] = mapped_column(
-        String, unique=True, index=True, nullable=False
-    )
+    alias_normalised: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
 
     def __repr__(self) -> str:
         return f"<VendorAlias(alias_id={self.alias_id!r}, vendor_id={self.vendor_id!r})>"
@@ -114,9 +112,7 @@ class Invoice(Base):
     __tablename__ = "invoices"
     __table_args__ = (
         CheckConstraint(
-            "status IN ("
-            + ", ".join(f"'{status}'" for status in sorted(INVOICE_STATUSES))
-            + ")",
+            "status IN (" + ", ".join(f"'{status}'" for status in sorted(INVOICE_STATUSES)) + ")",
             name="ck_invoices_status",
         ),
     )
@@ -181,10 +177,7 @@ class FieldEvidence(Base):
     source_verified: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
     def __repr__(self) -> str:
-        return (
-            f"<FieldEvidence(evidence_id={self.evidence_id!r}, "
-            f"field_path={self.field_path!r})>"
-        )
+        return f"<FieldEvidence(evidence_id={self.evidence_id!r}, field_path={self.field_path!r})>"
 
 
 class InvoiceLine(Base):
@@ -359,9 +352,7 @@ class AuditEvent(Base):
     # Intentionally nullable without FK so intake failures without an invoice row can be logged.
     invoice_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    ts: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utc_now
-    )
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utc_now)
     stage: Mapped[str] = mapped_column(String, nullable=False)
     actor: Mapped[str] = mapped_column(String, nullable=False)
     input_ref: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -436,9 +427,7 @@ class PolicyVersion(Base):
 
     __tablename__ = "policy_versions"
 
-    policy_version: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=False
-    )
+    policy_version: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     content_yaml: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now

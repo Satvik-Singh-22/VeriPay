@@ -76,9 +76,8 @@ def test_units_are_canonicalised() -> None:
 
 def test_vendor_names_are_cleaned_and_keyed() -> None:
     assert normalise_vendor_name("Acme & Sons Pvt Ltd") == "ACME AND SONS PVT LTD"
-    assert (
-        vendor_name_key("ABC Supplies Pvt Ltd")
-        == vendor_name_key("ABC Supplies Private Limited")
+    assert vendor_name_key("ABC Supplies Pvt Ltd") == vendor_name_key(
+        "ABC Supplies Private Limited"
     )
     assert normalise_vendor_name(None) is None
 

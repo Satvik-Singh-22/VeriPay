@@ -81,7 +81,6 @@ def test_valid_pdf_passes_validation() -> None:
 def test_empty_pdf_raises_invalid() -> None:
     import pytest
 
-
     with pytest.raises(InvalidPdfError):
         validate_pdf(b"")
 

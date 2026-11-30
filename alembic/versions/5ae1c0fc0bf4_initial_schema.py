@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-11-28 20:16:44.079476
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

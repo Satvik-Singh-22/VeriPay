@@ -13,9 +13,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-DEFAULT_URL = (
-    "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata"
-)
+DEFAULT_URL = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata"
 DEFAULT_DIR = Path(__file__).resolve().parents[1] / "tessdata"
 MIN_BYTES = 1_000_000
 

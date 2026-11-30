@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -32,17 +31,19 @@ def _closeness(a: float | None, b: float | None) -> float:
     return max(0.0, 1.0 - abs(a - b) / denom)
 
 
-def _score_po(invoice: CanonicalInvoice, po: PurchaseOrder, lines: list[POLine], weights: Any) -> tuple[float, dict[str, float]]:
+def _score_po(
+    invoice: CanonicalInvoice, po: PurchaseOrder, lines: list[POLine], weights: Any
+) -> tuple[float, dict[str, float]]:
     inv_lines = invoice.line_items or []
     # sku
-    po_skus = { (l.sku or "").strip().lower() for l in lines if l.sku }
-    inv_skus = { (li.sku or "").strip().lower() for li in inv_lines if li.sku }
+    po_skus = {(pl.sku or "").strip().lower() for pl in lines if pl.sku}
+    inv_skus = {(li.sku or "").strip().lower() for li in inv_lines if li.sku}
     sku_score = 1.0 if (po_skus and inv_skus and (po_skus & inv_skus)) else 0.0
     if not po_skus or not inv_skus:
         sku_score = 0.0
 
     # description
-    po_desc_tokens = _tokens(" ".join((l.description or "") for l in lines))
+    po_desc_tokens = _tokens(" ".join((pl.description or "") for pl in lines))
     inv_desc_tokens = _tokens(" ".join((li.description or "") for li in inv_lines))
     if po_desc_tokens and inv_desc_tokens:
         inter = len(po_desc_tokens & inv_desc_tokens)
@@ -52,12 +53,12 @@ def _score_po(invoice: CanonicalInvoice, po: PurchaseOrder, lines: list[POLine],
         desc_score = 0.0
 
     # quantity
-    po_qty = float(sum((l.ordered_qty or 0) for l in lines))
+    po_qty = float(sum((pl.ordered_qty or 0) for pl in lines))
     inv_qty = float(sum((li.quantity or 0) for li in inv_lines))
     qty_score = _closeness(inv_qty, po_qty) if (po_qty or inv_qty) else 0.0
 
     # unit price
-    po_prices = [float(l.unit_price) for l in lines if l.unit_price is not None]
+    po_prices = [float(pl.unit_price) for pl in lines if pl.unit_price is not None]
     inv_prices = [float(li.unit_price) for li in inv_lines if li.unit_price is not None]
     po_avg = (sum(po_prices) / len(po_prices)) if po_prices else None
     inv_avg = (sum(inv_prices) / len(inv_prices)) if inv_prices else None
@@ -118,7 +119,16 @@ async def gather_po_candidates(
             evidence.po_tax_basis = po.tax_basis
             lstmt = select(POLine).where(POLine.po_number == po.po_number)
             lines = list((await session.execute(lstmt)).scalars().all())
-            evidence.po_lines = [{"sku": l.sku, "description": l.description, "ordered_qty": float(l.ordered_qty), "unit_price": float(l.unit_price), "tax_rate": float(l.tax_rate)} for l in lines]
+            evidence.po_lines = [
+                {
+                    "sku": pl.sku,
+                    "description": pl.description,
+                    "ordered_qty": float(pl.ordered_qty),
+                    "unit_price": float(pl.unit_price),
+                    "tax_rate": float(pl.tax_rate),
+                }
+                for pl in lines
+            ]
             if vendor_id is not None and po.vendor_id != vendor_id:
                 evidence.vendor_mismatch = True
             cand = POCandidate(
@@ -176,14 +186,25 @@ async def gather_po_candidates(
                 evidence.selected_po = top.po_number
                 evidence.selection_basis = "inferred"
                 # fill po details from selected
-                selected_po_obj = next(p for p, _, _ in candidates_list if p.po_number == top.po_number)
+                selected_po_obj = next(
+                    p for p, _, _ in candidates_list if p.po_number == top.po_number
+                )
                 evidence.po_status = selected_po_obj.status
                 evidence.po_currency = selected_po_obj.currency
                 evidence.po_total_value = selected_po_obj.total_value
                 evidence.po_tax_basis = selected_po_obj.tax_basis
                 lstmt = select(POLine).where(POLine.po_number == selected_po_obj.po_number)
                 lines = list((await session.execute(lstmt)).scalars().all())
-                evidence.po_lines = [{"sku": l.sku, "description": l.description, "ordered_qty": float(l.ordered_qty), "unit_price": float(l.unit_price), "tax_rate": float(l.tax_rate)} for l in lines]
+                evidence.po_lines = [
+                    {
+                        "sku": pl.sku,
+                        "description": pl.description,
+                        "ordered_qty": float(pl.ordered_qty),
+                        "unit_price": float(pl.unit_price),
+                        "tax_rate": float(pl.tax_rate),
+                    }
+                    for pl in lines
+                ]
                 if vendor_id is not None and selected_po_obj.vendor_id != vendor_id:
                     evidence.vendor_mismatch = True
             else:
@@ -193,7 +214,11 @@ async def gather_po_candidates(
             pass
 
     if not evidence.selected_po and po_candidates:
-        evidence.ambiguous = evidence.ambiguous or (len(po_candidates) >= 2 and (po_candidates[0].score - po_candidates[1].score) < policy.po_matching.min_lead_over_second)
+        evidence.ambiguous = evidence.ambiguous or (
+            len(po_candidates) >= 2
+            and (po_candidates[0].score - po_candidates[1].score)
+            < policy.po_matching.min_lead_over_second
+        )
         # set po details from top candidate optionally
         pass
 
@@ -202,7 +227,12 @@ async def gather_po_candidates(
     return evidence
 
 
-async def _persist(session: AsyncSession, invoice_id: str | None, extraction_id: str | None, cands: list[POCandidate]) -> None:
+async def _persist(
+    session: AsyncSession,
+    invoice_id: str | None,
+    extraction_id: str | None,
+    cands: list[POCandidate],
+) -> None:
     if not invoice_id or not extraction_id:
         return
     await session.execute(

@@ -25,11 +25,21 @@ async def test_exact_duplicate_detected(session_factory: async_sessionmaker) -> 
             version=1,
             source="machine",
             canonical_json=CanonicalInvoice(
-                vendor=Vendor(name="Acme"), invoice_number="INV 1042", invoice_date=date(2026,1,1), currency="INR", grand_total=1000
+                vendor=Vendor(name="Acme"),
+                invoice_number="INV 1042",
+                invoice_date=date(2026, 1, 1),
+                currency="INR",
+                grand_total=1000,
             ).model_dump(mode="json"),
         )
         await session.commit()
-        inv = CanonicalInvoice(vendor=Vendor(name="Acme"), invoice_number="INV-1042", invoice_date=date(2026,1,1), currency="INR", grand_total=1000)
+        inv = CanonicalInvoice(
+            vendor=Vendor(name="Acme"),
+            invoice_number="INV-1042",
+            invoice_date=date(2026, 1, 1),
+            currency="INR",
+            grand_total=1000,
+        )
         ev = await gather_duplicates(session, inv, invoice_id=inv1, file_sha256="hash3")
         assert any(h.classification == "exact" for h in ev.hits)
 
@@ -41,11 +51,25 @@ async def test_number_reuse(session_factory: async_sessionmaker) -> None:
         session.add(row)
         await session.flush()
         await ExtractionRepository(session).create(
-            invoice_id=row.invoice_id, version=1, source="machine",
-            canonical_json=CanonicalInvoice(vendor=Vendor(name="Acme"), invoice_number="INV-1042", invoice_date=date(2026,1,1), currency="INR", grand_total=500).model_dump(mode="json"),
+            invoice_id=row.invoice_id,
+            version=1,
+            source="machine",
+            canonical_json=CanonicalInvoice(
+                vendor=Vendor(name="Acme"),
+                invoice_number="INV-1042",
+                invoice_date=date(2026, 1, 1),
+                currency="INR",
+                grand_total=500,
+            ).model_dump(mode="json"),
         )
         await session.commit()
-        inv = CanonicalInvoice(vendor=Vendor(name="Acme"), invoice_number="INV-1042", invoice_date=date(2026,1,1), currency="INR", grand_total=1000)
+        inv = CanonicalInvoice(
+            vendor=Vendor(name="Acme"),
+            invoice_number="INV-1042",
+            invoice_date=date(2026, 1, 1),
+            currency="INR",
+            grand_total=1000,
+        )
         ev = await gather_duplicates(session, inv, file_sha256="h2")
         assert any(h.classification == "number_reuse" for h in ev.hits)
 
@@ -57,11 +81,25 @@ async def test_unrelated_not_flagged(session_factory: async_sessionmaker) -> Non
         session.add(row)
         await session.flush()
         await ExtractionRepository(session).create(
-            invoice_id=row.invoice_id, version=1, source="machine",
-            canonical_json=CanonicalInvoice(vendor=Vendor(name="Other"), invoice_number="INV-999", invoice_date=date(2026,2,2), currency="INR", grand_total=50).model_dump(mode="json"),
+            invoice_id=row.invoice_id,
+            version=1,
+            source="machine",
+            canonical_json=CanonicalInvoice(
+                vendor=Vendor(name="Other"),
+                invoice_number="INV-999",
+                invoice_date=date(2026, 2, 2),
+                currency="INR",
+                grand_total=50,
+            ).model_dump(mode="json"),
         )
         await session.commit()
-        inv = CanonicalInvoice(vendor=Vendor(name="Acme"), invoice_number="INV-1042", invoice_date=date(2026,1,1), currency="INR", grand_total=1000)
+        inv = CanonicalInvoice(
+            vendor=Vendor(name="Acme"),
+            invoice_number="INV-1042",
+            invoice_date=date(2026, 1, 1),
+            currency="INR",
+            grand_total=1000,
+        )
         ev = await gather_duplicates(session, inv, file_sha256="h2")
         assert ev.hits == []
 
@@ -71,8 +109,16 @@ async def _make_invoice(session, number, total, hsh):
     session.add(row)
     await session.flush()
     await ExtractionRepository(session).create(
-        invoice_id=row.invoice_id, version=1, source="machine",
-        canonical_json=CanonicalInvoice(vendor=Vendor(name="Acme"), invoice_number=number, invoice_date=__import__("datetime").date(2026,1,1), currency="INR", grand_total=total).model_dump(mode="json"),
+        invoice_id=row.invoice_id,
+        version=1,
+        source="machine",
+        canonical_json=CanonicalInvoice(
+            vendor=Vendor(name="Acme"),
+            invoice_number=number,
+            invoice_date=__import__("datetime").date(2026, 1, 1),
+            currency="INR",
+            grand_total=total,
+        ).model_dump(mode="json"),
     )
     await session.commit()
     return row.invoice_id

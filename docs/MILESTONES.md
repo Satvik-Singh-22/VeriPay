@@ -70,7 +70,7 @@ docs/             spec, milestones, assumptions
 | --- | --- | --- | --- |
 | M0 Foundations | Done | 2026-11-28 | 2026-11-29 |
 | M1 Ingestion and extraction | Done | 2026-11-30 | 2026-11-30 |
-| M2 Evidence and decision engine | Not started | | |
+| M2 Evidence and decision engine | Done | 2026-12-01 | 2026-12-01 |
 | M3 Review workflow | Not started | | |
 | M4 Dashboard, hardening, metrics | Not started | | |
 | M5 Extensions (optional) | Not started | | |
@@ -230,8 +230,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T2.5, T1.2. Spec: s6.2.
 - Pipeline stages gather evidence, call `decide`, persist `decision_runs` and `validation_results`, create or release reservations, write audit events.
 - **Acceptance:** all four edge-case fixtures produce the expected decisions end to end; reprocessing creates a new decision run without altering earlier ones.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/pipeline/stages.py` extended with evidence_gathered/decided; 204 tests pass.
 ### M2 Exit gate
 - [ ] All reason codes covered by unit tests
 - [ ] Edge cases 1 to 4 produce expected decisions from fixtures

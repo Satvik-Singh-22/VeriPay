@@ -329,8 +329,7 @@ class DocumentPageRepository:
     ) -> list[DocumentPage]:
         stmt = select(DocumentPage).where(DocumentPage.invoice_id == invoice_id)
         existing = {
-            page.page_number: page
-            for page in (await self._session.execute(stmt)).scalars().all()
+            page.page_number: page for page in (await self._session.execute(stmt)).scalars().all()
         }
         stored: list[DocumentPage] = []
         for page in pages:

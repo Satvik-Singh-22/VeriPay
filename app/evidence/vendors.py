@@ -6,6 +6,8 @@ comparison, vendor-vs-PO vendor comparison. Never a verdict.
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,7 +45,11 @@ async def gather_vendor_evidence(
         stmt = select(Vendor)
         vendors = list((await session.execute(stmt)).scalars().all())
         for v in vendors:
-            if normalise_vendor_name(v.legal_name) == normalised_invoice_name:
+            vv: Any = v
+            if normalise_vendor_name(vv.legal_name) == normalised_invoice_name:
+                vendor = vv
+                match_basis = "exact"
+                break
                 vendor = v
                 match_basis = "exact"
                 break

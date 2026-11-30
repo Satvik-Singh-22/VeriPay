@@ -26,9 +26,7 @@ class TesseractOcrEngine(OcrEngine):
         lang: str = "eng",
         page_segmentation_mode: int = 6,
     ) -> None:
-        configured = (
-            tessdata_dir if tessdata_dir is not None else os.environ.get("TESSDATA_PREFIX")
-        )
+        configured = tessdata_dir if tessdata_dir is not None else os.environ.get("TESSDATA_PREFIX")
         self._tessdata_dir = resolve_tessdata_dir(configured)
         self._lang = lang
         self._psm = page_segmentation_mode

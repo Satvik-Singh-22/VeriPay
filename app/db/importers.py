@@ -183,9 +183,7 @@ def _currency_list(value: str) -> list[str]:
         raise _RowValidationError("allowed_currencies must contain at least one currency code")
     for part in parts:
         if len(part) != 3 or not part.isalpha():
-            raise _RowValidationError(
-                f"allowed_currencies contains an invalid code: {part!r}"
-            )
+            raise _RowValidationError(f"allowed_currencies contains an invalid code: {part!r}")
     return parts
 
 
@@ -226,10 +224,7 @@ def _rows_from_csv(path: Path, columns: tuple[str, ...]) -> list[tuple[int, dict
 
         rows: list[tuple[int, dict[str, str]]] = []
         for row_number, raw_row in enumerate(reader, start=2):
-            row = {
-                column: (raw_row.get(column) or "").strip()
-                for column in columns
-            }
+            row = {column: (raw_row.get(column) or "").strip() for column in columns}
             if any(row.values()):
                 rows.append((row_number, row))
         return rows
@@ -414,9 +409,7 @@ async def _import_po_lines(
                 "unit_price": _decimal(
                     _required(row, "unit_price"), "unit_price", minimum=Decimal(0)
                 ),
-                "tax_rate": _decimal(
-                    _required(row, "tax_rate"), "tax_rate", minimum=Decimal(0)
-                ),
+                "tax_rate": _decimal(_required(row, "tax_rate"), "tax_rate", minimum=Decimal(0)),
             }
             existing = await session.get(POLine, po_line_id)
             if existing is None:
@@ -458,9 +451,7 @@ async def import_vendor_aliases_csv(session: AsyncSession, path: Path) -> Import
 async def import_purchase_orders_csv(session: AsyncSession, path: Path) -> ImportReport:
     """Import purchase orders from a CSV file, reporting invalid rows."""
     report = ImportReport()
-    await _import_purchase_orders(
-        session, _rows_from_csv(path, PURCHASE_ORDER_COLUMNS), report
-    )
+    await _import_purchase_orders(session, _rows_from_csv(path, PURCHASE_ORDER_COLUMNS), report)
     return report
 
 

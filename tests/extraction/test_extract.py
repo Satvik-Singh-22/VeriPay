@@ -74,9 +74,7 @@ def test_critical_field_without_source_evidence_raises_validation_finding() -> N
     draft.invoice.grand_total = None
 
     findings = {f.rule_id: f for f in validate_invoice(draft.invoice, policy)}
-    confidence_findings = [
-        f for f in findings.values() if f.rule_id == "CRITICAL_FIELD_CONFIDENCE"
-    ]
+    confidence_findings = [f for f in findings.values() if f.rule_id == "CRITICAL_FIELD_CONFIDENCE"]
     assert confidence_findings
 
 
@@ -119,4 +117,3 @@ def test_unverifiable_amount_is_never_invented() -> None:
     assert draft.invoice.grand_total is None
     assert draft.invoice.subtotal is None
     assert draft.invoice.tax is None
-

@@ -40,11 +40,7 @@ def _word_tokens(words: tuple[PageWord, ...] | list[PageWord]) -> list[str]:
 def _bbox_for(line: PageLine, raw: str) -> BBox:
     if not any(character.isalpha() for character in raw):
         digits = _DIGIT_RE.sub("", raw)
-        numeric = [
-            word
-            for word in line.words
-            if re.sub(r"\D", "", word.text) == digits and digits
-        ]
+        numeric = [word for word in line.words if re.sub(r"\D", "", word.text) == digits and digits]
         if numeric:
             return (
                 min(word.bbox[0] for word in numeric),

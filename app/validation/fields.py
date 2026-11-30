@@ -137,9 +137,7 @@ def _evidence_finding(
         )
 
     if not required:
-        if evidence is not None and (
-            not evidence.source_verified or evidence.confidence < low
-        ):
+        if evidence is not None and (not evidence.source_verified or evidence.confidence < low):
             return _finding(
                 policy,
                 "CRITICAL_FIELD_CONFIDENCE",
@@ -150,9 +148,7 @@ def _evidence_finding(
             )
         return None
 
-    if evidence is not None and (
-        not evidence.source_verified or evidence.confidence < low
-    ):
+    if evidence is not None and (not evidence.source_verified or evidence.confidence < low):
         return _finding(
             policy,
             "CRITICAL_FIELD_CONFIDENCE",
@@ -210,9 +206,7 @@ def _validate_dates(
     return findings
 
 
-def _validate_tax(
-    invoice: CanonicalInvoice, policy: Policy
-) -> list[ValidationFinding]:
+def _validate_tax(invoice: CanonicalInvoice, policy: Policy) -> list[ValidationFinding]:
     findings: list[ValidationFinding] = []
 
     if invoice.vendor.tax_id is not None:
@@ -242,9 +236,7 @@ def _validate_tax(
                 )
             )
 
-    rule = IndiaGSTRule(
-        checksum_required=policy.validation.gstin_checksum_required
-    )
+    rule = IndiaGSTRule(checksum_required=policy.validation.gstin_checksum_required)
     if invoice.tax is not None and invoice.tax.breakdown:
         issues = rule.validate_tax_split(
             invoice.tax.breakdown,
@@ -275,18 +267,12 @@ def _validate_tax(
     return findings
 
 
-def _validate_line_arithmetic(
-    invoice: CanonicalInvoice, policy: Policy
-) -> list[ValidationFinding]:
+def _validate_line_arithmetic(invoice: CanonicalInvoice, policy: Policy) -> list[ValidationFinding]:
     findings: list[ValidationFinding] = []
     tolerance = policy.tolerances.line_arithmetic_abs
 
     for index, line in enumerate(invoice.line_items):
-        if (
-            line.quantity is None
-            or line.unit_price is None
-            or line.line_total is None
-        ):
+        if line.quantity is None or line.unit_price is None or line.line_total is None:
             findings.append(
                 _finding(
                     policy,
@@ -344,8 +330,7 @@ def _validate_invoice_arithmetic(
 
     if invoice.subtotal is not None and invoice.line_items:
         complete = all(
-            line.quantity is not None and line.unit_price is not None
-            for line in invoice.line_items
+            line.quantity is not None and line.unit_price is not None for line in invoice.line_items
         )
         if complete:
             net = sum(
@@ -365,9 +350,7 @@ def _validate_invoice_arithmetic(
                 candidates.append(net + tax)
             subtotal = invoice.subtotal
             difference = min(abs(subtotal - candidate) for candidate in candidates)
-            expected = min(
-                candidates, key=lambda candidate: abs(subtotal - candidate)
-            )
+            expected = min(candidates, key=lambda candidate: abs(subtotal - candidate))
             if difference > tolerance:
                 findings.append(
                     _finding(
@@ -407,9 +390,7 @@ def _validate_invoice_arithmetic(
             candidates.append(base + tax)
         grand_total = invoice.grand_total
         difference = min(abs(grand_total - candidate) for candidate in candidates)
-        expected = min(
-            candidates, key=lambda candidate: abs(grand_total - candidate)
-        )
+        expected = min(candidates, key=lambda candidate: abs(grand_total - candidate))
         if difference > tolerance:
             findings.append(
                 _finding(

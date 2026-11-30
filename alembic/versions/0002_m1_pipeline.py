@@ -21,9 +21,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     """Add M1 pipeline tables and audit ordering."""
     with op.batch_alter_table("audit_events", schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column("sequence", sa.Integer(), nullable=False, server_default="0")
-        )
+        batch_op.add_column(sa.Column("sequence", sa.Integer(), nullable=False, server_default="0"))
 
     op.create_table(
         "pipeline_jobs",
@@ -59,9 +57,7 @@ def upgrade() -> None:
         sa.Column("method", sa.String(), nullable=False),
         sa.ForeignKeyConstraint(["invoice_id"], ["invoices.invoice_id"]),
         sa.PrimaryKeyConstraint("page_id"),
-        sa.UniqueConstraint(
-            "invoice_id", "page_number", name="uq_document_pages_invoice_page"
-        ),
+        sa.UniqueConstraint("invoice_id", "page_number", name="uq_document_pages_invoice_page"),
     )
     with op.batch_alter_table("document_pages", schema=None) as batch_op:
         batch_op.create_index(
