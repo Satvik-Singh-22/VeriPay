@@ -206,8 +206,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Depends on: T1.6. Spec: s9.1.
 - Compare vendor, normalised invoice number, date, total, currency, PO and file hash against approved and pending-review invoices. Classify exact, likely, number reuse, possible.
 - **Acceptance:** INV-1042 vs INV 1042 rescanned (different file hash) is detected; same number with a different amount is flagged as reuse; unrelated invoices are not flagged.
-- [ ] Done. Status: 
-
+- [x] Done. Status: 2026-12-01 — `app/evidence/duplicates.py`; 3 tests pass.
 ### T2.4 Reservation ledger and balances
 - Depends on: T0.3, T2.2. Spec: s8.3, s8.4.
 - Remaining balance equals PO value (and line quantities) minus active and provisional reservations. Lock the PO row in a transaction, compute, reserve. Provisional reservations for NEEDS_REVIEW invoices expire per policy; rejection or reversal releases them.
