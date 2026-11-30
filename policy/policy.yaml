@@ -1,4 +1,4 @@
-policy_version: 2
+policy_version: 3
 
 confidence:
   accept_at_or_above: 0.90        # accepted
@@ -61,6 +61,16 @@ approval:
 
 intake:
   max_file_mb: 10
+
+document_processing:
+  min_native_chars_per_page: 20   # below this, treat the page as scanned
+  min_native_words_per_page: 3
+  render_dpi: 300                 # OCR page rendering resolution
+
+validation:
+  invoice_date_max_future_days: 0  # allow today; anything later is suspicious
+  invoice_date_max_age_days: 3650  # ten years
+  gstin_checksum_required: true
 
 rules:                             # severity per rule id: review | reject
   VENDOR_BLOCKED: reject

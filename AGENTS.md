@@ -46,15 +46,20 @@ uvicorn app.api.main:app --reload
 
 `asyncio_mode = "auto"` is enabled, so async tests do not need a marker.
 
-## Current state (2026-11-28)
+## Current state (2026-11-30)
 
-- M0 is code complete (T0.1–T0.6); the only open exit-gate item is owner sign-off on the schema
-  and policy.
-- `app/pipeline`, `app/ocr`, `app/normalisation`, `app/evidence`, `app/decision`, `app/tax` are
-  empty `__init__.py` stubs; the API has only `/health`.
+- M0 is approved (owner sign-off 2026-11-29); the exit gate passed. M1 is unblocked and, as of
+  2026-11-30, completed end to end (T1.1–T1.8 + M1 exit gate).
+- The API now exposes `POST /invoices` and `GET /invoices/{id}/audit`; the pipeline runs
+  typed → text_extracted → fields_extracted → normalised via the DB-backed job queue
+  (`app/pipeline/`).
+- `app/extraction`, `app/normalisation`, `app/ocr`, `app/tax` and `app/validation` contain the
+  M1 implementations; `app/evidence` and `app/decision` are still empty stubs (M2).
 - Reference data lives in `fixtures/reference/` (four CSVs) and is loaded with
-  `python -m scripts.load_fixtures`; fixture expectations are stubs in `fixtures/expected/`.
-- This checkout has no `.git`, so the commit step in `docs/MILESTONES.md` cannot be followed as written.
+  `python -m scripts.load_fixtures`; fixture PDFs are generated on the fly by the test helpers in
+  `tests/support/pdfs.py`.
+- Tesseract English data is fetched into the project-local `tessdata/` via
+  `python -m scripts.fetch_tessdata`.
 
 ## Gotchas
 

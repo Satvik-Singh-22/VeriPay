@@ -173,6 +173,26 @@ class IntakePolicy(BaseModel):
     max_file_mb: int = Field(gt=0)
 
 
+class DocumentProcessingPolicy(BaseModel):
+    """Thresholds for PDF page classification and OCR rendering."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    min_native_chars_per_page: int = Field(ge=0)
+    min_native_words_per_page: int = Field(ge=0)
+    render_dpi: int = Field(ge=72, le=600)
+
+
+class ValidationPolicy(BaseModel):
+    """Field-validation limits that are not financial tolerances."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invoice_date_max_future_days: int = Field(ge=0)
+    invoice_date_max_age_days: int = Field(ge=0)
+    gstin_checksum_required: bool
+
+
 class RulesPolicy(BaseModel):
     """Per-rule severity overrides ('review' or 'reject')."""
 
@@ -221,6 +241,8 @@ class Policy(BaseModel):
     reservations: ReservationsPolicy
     approval: ApprovalPolicy
     intake: IntakePolicy
+    document_processing: DocumentProcessingPolicy
+    validation: ValidationPolicy
     rules: RulesPolicy
 
     @field_validator("required_fields")
@@ -243,6 +265,7 @@ class Policy(BaseModel):
 __all__ = [
     "ApprovalPolicy",
     "ConfidencePolicy",
+    "DocumentProcessingPolicy",
     "DuplicatesPolicy",
     "IntakePolicy",
     "InvoiceTotalTolerance",
@@ -254,4 +277,5 @@ __all__ = [
     "RulesPolicy",
     "TolerancePair",
     "TolerancesPolicy",
+    "ValidationPolicy",
 ]

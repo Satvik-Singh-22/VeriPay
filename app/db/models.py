@@ -13,6 +13,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     Numeric,
@@ -357,6 +358,7 @@ class AuditEvent(Base):
     event_id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid_str)
     # Intentionally nullable without FK so intake failures without an invoice row can be logged.
     invoice_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     ts: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )
@@ -370,6 +372,62 @@ class AuditEvent(Base):
         return (
             f"<AuditEvent(event_id={self.event_id!r}, "
             f"stage={self.stage!r}, result={self.result!r})>"
+        )
+
+
+class PipelineJob(Base):
+    """DB-backed queue entry for one invoice pipeline stage."""
+
+    __tablename__ = "pipeline_jobs"
+    __table_args__ = (
+        UniqueConstraint("invoice_id", "stage", name="uq_pipeline_jobs_invoice_stage"),
+    )
+
+    job_id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid_str)
+    invoice_id: Mapped[str] = mapped_column(
+        String, ForeignKey("invoices.invoice_id"), nullable=False, index=True
+    )
+    stage: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def __repr__(self) -> str:
+        return (
+            f"<PipelineJob(job_id={self.job_id!r}, invoice_id={self.invoice_id!r}, "
+            f"stage={self.stage!r}, status={self.status!r})>"
+        )
+
+
+class DocumentPage(Base):
+    """Persisted text and geometry for one page of an invoice PDF."""
+
+    __tablename__ = "document_pages"
+    __table_args__ = (
+        UniqueConstraint("invoice_id", "page_number", name="uq_document_pages_invoice_page"),
+    )
+
+    page_id: Mapped[str] = mapped_column(String, primary_key=True, default=_uuid_str)
+    invoice_id: Mapped[str] = mapped_column(
+        String, ForeignKey("invoices.invoice_id"), nullable=False, index=True
+    )
+    page_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    pdf_type: Mapped[str] = mapped_column(String, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    words_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    width: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    height: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    method: Mapped[str] = mapped_column(String, nullable=False)
+
+    def __repr__(self) -> str:
+        return (
+            f"<DocumentPage(page_id={self.page_id!r}, invoice_id={self.invoice_id!r}, "
+            f"page_number={self.page_number!r})>"
         )
 
 
@@ -394,6 +452,7 @@ class PolicyVersion(Base):
 __all__ = [
     "AuditEvent",
     "DecisionRun",
+    "DocumentPage",
     "Extraction",
     "FieldEvidence",
     "Invoice",
@@ -401,6 +460,7 @@ __all__ = [
     "POCandidate",
     "POLine",
     "POReservation",
+    "PipelineJob",
     "PolicyVersion",
     "PurchaseOrder",
     "ReviewAction",

@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     """Application database settings loaded from environment or .env file."""
 
     database_url: str = "sqlite+aiosqlite:///./veripay_dev.db"
+    storage_dir: str = "./var"
+    tessdata_dir: str = "./tessdata"
 
     model_config = SettingsConfigDict(
         env_file=".env",

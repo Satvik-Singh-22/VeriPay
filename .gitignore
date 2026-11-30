@@ -71,3 +71,7 @@ Thumbs.db
 # Local scratch space
 /tmp/
 /scratch/
+
+# Runtime invoice storage and OCR language data
+var/
+tessdata/

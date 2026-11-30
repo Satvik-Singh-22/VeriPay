@@ -21,6 +21,9 @@ source_modules =
 forbidden_modules =
     app.decision
     app.evidence
+    app.db
+    app.api
+    app.pipeline
 
 [importlinter:contract:contracts-neutrality]
 name = Contracts layer neutrality

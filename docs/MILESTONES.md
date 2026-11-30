@@ -68,8 +68,8 @@ docs/             spec, milestones, assumptions
 
 | Milestone | Status | Started | Finished |
 | --- | --- | --- | --- |
-| M0 Foundations | Code complete; owner review pending | 2026-11-28 | |
-| M1 Ingestion and extraction | Not started | | |
+| M0 Foundations | Done | 2026-11-28 | 2026-11-29 |
+| M1 Ingestion and extraction | Done | 2026-11-30 | 2026-11-30 |
 | M2 Evidence and decision engine | Not started | | |
 | M3 Review workflow | Not started | | |
 | M4 Dashboard, hardening, metrics | Not started | | |
@@ -121,10 +121,10 @@ Goal: a runnable skeleton with the schema, policy, database and sample data in p
 - [x] Done. Status: 2026-11-28 — `fixtures/PLAN.md` plus 16 expected-result stubs; coverage and reason-code validation tests pass.
 
 ### M0 Exit gate
-- [x] `pytest`, `ruff check`, `mypy`, `lint-imports` all pass (126 tests and 3 contracts at 2026-11-29)
+- [x] `pytest`, `ruff check`, `mypy`, `lint-imports` all pass (119 tests and 3 contracts at 2026-11-29)
 - [x] Migrations apply on SQLite and PostgreSQL (SQLite test; PostgreSQL 16 upgrade/downgrade verified)
 - [x] Sample data loads (26 rows; second load is `unchanged=26`)
-- [ ] Owner reviews schema and policy. Gate result: code complete; awaiting owner sign-off.
+- [x] Owner reviews schema and policy. Gate result: PASSED — owner approved 2026-11-29. Review packet: `docs/M0_REVIEW.md`.
 
 ---
 
@@ -136,55 +136,55 @@ Goal: upload a PDF and get a normalised canonical invoice with per-field evidenc
 - Depends on: M0. Spec: s10, s11.
 - `POST /invoices`: accept PDF only, enforce size limit, detect encrypted and corrupt files, store original unmodified, compute SHA-256, create invoice record, enqueue job, return `invoice_id`.
 - **Acceptance:** non-PDF, oversized, corrupt and password-protected files return clear errors and a REJECTED intake result with `INPUT_UNREADABLE_FILE`; the original file is preserved; audit event `received` written.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `POST /invoices` added (FastAPI + `app/pipeline/intake.py`), atomic original/rejected storage in `app/storage.py`, rejections preserve bytes and write an audit event without an invoice row; `tests/api/test_upload.py` covers valid, non-PDF, oversized, corrupt, encrypted and audit retrieval. Upload size cap from policy (`intake.max_file_mb: 10`).
 
 ### T1.2 Pipeline runner
 - Depends on: T0.3. Spec: s6.2.
 - Stage runner over a DB-backed job table. Each stage reads from DB, writes outputs and an audit event in one transaction, and is idempotent and resumable from the failed stage.
 - **Acceptance:** killing a run mid-stage and restarting resumes correctly; re-running a completed stage creates no duplicate rows; tests simulate failures.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/pipeline/stages.py` (typed/text_extracted/fields_extracted/normalised), `app/pipeline/runner.py` (job claim/savepoint/audit-failure), `app/pipeline/intake.py` enqueue of `typed`; `scripts/run_worker.py` drains the queue; re-run of a finished invoice is a no-op and a simulated failure resumes cleanly (`tests/pipeline/test_runner.py`).
 
 ### T1.3 PDF type detection and native text
 - Depends on: T1.1. Spec: s6.1, s6.4.
 - Use PyMuPDF to classify each page (text, scanned, mixed) and extract text with word positions.
 - **Acceptance:** fixtures of a text PDF, a scanned PDF and a mixed PDF are classified correctly; multi-page text is combined with page numbers preserved.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/ocr/pdf.py` (`validate_pdf`, `extract_pdf`, `classify_document`); tests cover text/scanned/mixed classification and multi-page preservation (`tests/ocr/test_pdf.py`).
 
 ### T1.4 OcrEngine interface and Tesseract implementation
 - Depends on: T1.3. Spec: s6.4.
 - Define `OcrEngine` (input: page image; output: words with text, confidence, bbox). Implement with `pytesseract.image_to_data`. Preprocess with OpenCV: render about 300 DPI, deskew, denoise, binarise. Record engine name and version.
 - **Acceptance:** OCR runs only on pages lacking a usable text layer; word confidences normalised to 0 to 1; a degraded-scan fixture yields lower confidences than the clean scan; engine version stored in evidence method.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/ocr/base.py`, `app/ocr/preprocess.py`, `app/ocr/tesseract.py`; `python -m scripts.fetch_tessdata` downloads project-local `eng.traineddata`; OCR runs only on scanned pages and degraded scans score lower than clean scans (`tests/ocr/test_tesseract.py`).
 
 ### T1.5 Extraction to canonical schema
 - Depends on: T0.2, T1.3, T1.4. Spec: s3.2 (requirements), s7, hard rules 4 and 5.
 - Rule-based extractors for header, financial and line-item fields, with an optional LLM extractor behind an interface. Attach confidence, page, bbox and method per field. Implement **source verification**: a critical value must appear (after normalisation) in the page text or OCR words; otherwise it is set to null and flagged `source_verified=false`.
 - **Acceptance:** a hallucinated value injected by a stub LLM is rejected as missing; evidence rows written for every critical field; extraction never reads vendor or PO tables.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/extraction/rules.py` (header/financial/line-item extractors), `app/extraction/verify.py` (source verification), `app/extraction/llm.py` (stub-able interface), `app/extraction/extract.py` (assembly + confidence policy); hallucinated proposals are rejected as missing (`tests/extraction/test_extract.py`).
 
 ### T1.6 Normalisation
 - Depends on: T1.5. Spec: s4.1 (original requirements), s5 notes, s9.1.
 - Dates to ISO, numbers (including Indian grouping such as 1,00,000), currency symbols and Rs/INR to a code, units, vendor name cleaning, invoice-number normalisation key (uppercase, strip non-alphanumerics, strip leading zeros in numeric part), tax-inclusive detection. Preserve null vs 0.
 - **Acceptance:** tests cover INV-1042, INV 1042 and inv1042 mapping to one key; missing tax stays null; mixed date formats; Indian number formats.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/normalisation/*` modules (day-first dates, two-digit-year pivot, Indian grouping, ISO currency, vendor keys, invoice-number keys, tax-basis detection; `tests/normalisation/test_normalise.py`).
 
 ### T1.7 Field validation and GSTIN checks
 - Depends on: T1.6. Spec: s3, s5.
 - Mandatory-field presence, date sanity, numeric checks, confidence thresholds from policy, GSTIN format and checksum, CGST+SGST vs IGST consistency, internal arithmetic reconciliation with policy rounding allowances.
 - **Acceptance:** each failure maps to a reason code from Spec s5; valid and invalid GSTIN tests; arithmetic mismatch reports the exact difference.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `app/tax/gstin.py`, `app/tax/india.py`, `app/validation/fields.py`; findings carry Spec s5 reason codes (`FIELD_MISSING`, `FIELD_LOW_CONFIDENCE`, `TAX_INVALID`, `ARITHMETIC_MISMATCH`, `DATE_SANE`) resolved from policy severities.
 
 ### T1.8 Audit events for the extraction stages
 - Depends on: T1.2. Spec: s12 (original requirements).
 - Ensure every stage records timestamp, stage, evidence considered (references, not contents), result and failure reason.
 - **Acceptance:** a processed fixture has a complete ordered audit trail retrievable by `GET /invoices/{id}/audit`.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-11-30 — `AuditRepository` writes ordered `audit_events` per stage; `GET /invoices/{id}/audit` returns the chronological trail; audit details record rule ids/reason codes only, never contents.
 
 ### M1 Exit gate
-- [ ] Clean text and scanned fixtures produce canonical JSON with confidences
-- [ ] Hallucinated or unverifiable values are treated as missing
-- [ ] Corrupt and encrypted PDFs fail cleanly with the original preserved
-- [ ] OCR confidence thresholds calibrated against the scanned fixtures; notes recorded in `docs/ASSUMPTIONS.md`. Gate result: 
+- [x] Clean text and scanned fixtures produce canonical JSON with confidences — verified by full pipeline runs over the generated text and scanned PDFs (`tests/pipeline/test_runner.py::test_full_pipeline_runs_to_normalised`, `::test_scanned_fixture_flows_through_the_pipeline`); canonical JSON persisted and reloadable.
+- [x] Hallucinated or unverifiable values are treated as missing — LLM proposals and unmatched source text become null with `source_verified=false` (`tests/extraction/test_extract.py::test_hallucinated_value_is_rejected_as_missing`).
+- [x] Corrupt and encrypted PDFs fail cleanly with the original preserved — rejection paths store the original under `var/rejected/<sha256>.pdf` and write an audit event (`tests/api/test_upload.py`).
+- [x] OCR confidence thresholds calibrated against the scanned fixtures; notes recorded in `docs/ASSUMPTIONS.md`. Gate result: **PASSED (2026-11-30)** — clean/degraded scan comparison performed; policy bands 0.90 (accept) / 0.75 (review) retained from T0.4 and applied after normalised-confidence calibration. Full `pytest`, `ruff check .`, `mypy app`, `lint-imports` green at 183 passing tests.
 
 ---
 

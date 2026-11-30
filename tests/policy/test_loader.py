@@ -49,7 +49,7 @@ def test_load_default_policy_matches_spec_defaults() -> None:
     """load_policy() loads policy/policy.yaml cleanly with Spec s4 defaults."""
     policy = load_policy()
 
-    assert policy.policy_version == 2
+    assert policy.policy_version == 3
     assert policy.confidence.accept_at_or_above == 0.90
     assert policy.confidence.review_band_low == 0.75
     assert policy.confidence.critical_fields == [
@@ -98,6 +98,12 @@ def test_load_default_policy_matches_spec_defaults() -> None:
     assert policy.reservations.on_expiry == "release"
     assert policy.approval.second_approver_threshold == Decimal("100000")
     assert policy.intake.max_file_mb == 10
+    assert policy.document_processing.min_native_chars_per_page == 20
+    assert policy.document_processing.min_native_words_per_page == 3
+    assert policy.document_processing.render_dpi == 300
+    assert policy.validation.invoice_date_max_future_days == 0
+    assert policy.validation.invoice_date_max_age_days == 3650
+    assert policy.validation.gstin_checksum_required is True
     assert policy.rules.VENDOR_BLOCKED == "reject"
     assert policy.rules.PO_CANCELLED == "reject"
     assert policy.rules.DUPLICATE_CONFIRMED == "reject"
@@ -114,24 +120,13 @@ def test_tolerances_are_parsed_as_decimal_not_float() -> None:
     assert isinstance(policy.approval.second_approver_threshold, Decimal)
 
 
-@pytest.mark.parametrize(
-    "field_path",
-    [
-        "vendor.name",
-        "invoice_number",
-        "invoice_date",
-        "currency",
-        "grand_total",
-        "po_number",
-        "line_items[].quantity",
-        "line_items[].line_total",
-    ],
-)
-def test_every_critical_field_resolves_against_schema(field_path: str) -> None:
-    """Every policy critical_fields entry is a real canonical-invoice path."""
+def test_every_critical_and_required_field_resolves_against_schema() -> None:
+    """Every configured critical/required field is a real canonical-invoice path."""
     from app.contracts.invoice import resolve_field_path
 
-    assert resolve_field_path(field_path) is not None
+    policy = load_policy()
+    for field_path in [*policy.confidence.critical_fields, *policy.required_fields]:
+        assert resolve_field_path(field_path) is not None, field_path
 
 
 def test_critical_and_required_fields_reject_unknown_paths(tmp_path: Path) -> None:
@@ -189,6 +184,8 @@ def test_reason_code_literal_and_reason_set_agree() -> None:
         ("reservations", None),
         ("approval", None),
         ("intake", None),
+        ("document_processing", None),
+        ("validation", None),
         ("rules", None),
         ("confidence", "accept_at_or_above"),
         ("tolerances", "line_arithmetic_abs"),
@@ -198,6 +195,8 @@ def test_reason_code_literal_and_reason_set_agree() -> None:
         ("reservations", "on_expiry"),
         ("approval", "second_approver_threshold"),
         ("intake", "max_file_mb"),
+        ("document_processing", "render_dpi"),
+        ("validation", "gstin_checksum_required"),
     ],
 )
 def test_missing_required_keys_raises_validation_error(
@@ -229,6 +228,9 @@ def test_missing_required_keys_raises_validation_error(
         (("tolerances", "invoice_arithmetic_abs"), -5),
         (("tolerances", "quantity_over_remaining_pct"), -0.01),
         (("tolerances", "cumulative_over_po_value"), -10),
+        (("document_processing", "min_native_chars_per_page"), -1),
+        (("document_processing", "render_dpi"), 10),
+        (("validation", "invoice_date_max_age_days"), -1),
     ],
 )
 def test_negative_tolerance_raises_validation_error(
@@ -399,6 +401,7 @@ def test_extra_valid_rule_severity_is_allowed() -> None:
 def test_get_active_policy_caches_and_clear_resets(tmp_path: Path) -> None:
     """get_active_policy() caches per resolved path and clear_policy_cache() resets."""
     data_v2 = _base_policy_dict()
+    data_v2["policy_version"] = 2
     path_a = _write_yaml(tmp_path / "policy_a.yaml", data_v2)
 
     data_v4 = _base_policy_dict()
@@ -445,36 +448,36 @@ async def test_publish_policy_version_and_get_latest() -> None:
         async with session_factory() as session:
             assert await get_latest_policy_version(session) is None
 
-            v2_yaml = DEFAULT_POLICY_PATH.read_text(encoding="utf-8")
-            row_v2 = await publish_policy_version(session, v2_yaml, created_by="system")
-            await session.commit()
-
-            assert row_v2.policy_version == 2
-            assert row_v2.content_yaml == v2_yaml
-            assert row_v2.created_by == "system"
-
-            # Publishing identical YAML for the same version is idempotent.
-            row_v2_again = await publish_policy_version(session, v2_yaml, created_by="system")
-            assert row_v2_again.policy_version == 2
-            assert row_v2_again.content_yaml == v2_yaml
-
-            # Publishing different YAML with the same policy_version raises ValueError.
-            drifted_v2 = _base_policy_dict()
-            drifted_v2["reservations"]["provisional_expiry_days"] = 30
-            drifted_v2_yaml = yaml.safe_dump(drifted_v2, sort_keys=False)
-            with pytest.raises(ValueError, match="already exists with different YAML"):
-                await publish_policy_version(session, drifted_v2_yaml, created_by="admin")
-
-            # Publishing a changed policy with a new version creates a new row.
-            v3_dict = _base_policy_dict()
-            v3_dict["policy_version"] = 3
-            v3_dict["reservations"]["provisional_expiry_days"] = 21
-            v3_yaml = yaml.safe_dump(v3_dict, sort_keys=False)
-            row_v3 = await publish_policy_version(session, v3_yaml, created_by="admin")
+            v3_yaml = DEFAULT_POLICY_PATH.read_text(encoding="utf-8")
+            row_v3 = await publish_policy_version(session, v3_yaml, created_by="system")
             await session.commit()
 
             assert row_v3.policy_version == 3
-            assert row_v3.created_by == "admin"
+            assert row_v3.content_yaml == v3_yaml
+            assert row_v3.created_by == "system"
+
+            # Publishing identical YAML for the same version is idempotent.
+            row_v3_again = await publish_policy_version(session, v3_yaml, created_by="system")
+            assert row_v3_again.policy_version == 3
+            assert row_v3_again.content_yaml == v3_yaml
+
+            # Publishing different YAML with the same policy_version raises ValueError.
+            drifted_v3 = _base_policy_dict()
+            drifted_v3["reservations"]["provisional_expiry_days"] = 30
+            drifted_v3_yaml = yaml.safe_dump(drifted_v3, sort_keys=False)
+            with pytest.raises(ValueError, match="already exists with different YAML"):
+                await publish_policy_version(session, drifted_v3_yaml, created_by="admin")
+
+            # Publishing a changed policy with a new version creates a new row.
+            v4_dict = _base_policy_dict()
+            v4_dict["policy_version"] = 4
+            v4_dict["reservations"]["provisional_expiry_days"] = 21
+            v4_yaml = yaml.safe_dump(v4_dict, sort_keys=False)
+            row_v4 = await publish_policy_version(session, v4_yaml, created_by="admin")
+            await session.commit()
+
+            assert row_v4.policy_version == 4
+            assert row_v4.created_by == "admin"
 
             versions = list(
                 (
@@ -485,11 +488,11 @@ async def test_publish_policy_version_and_get_latest() -> None:
                 .scalars()
                 .all()
             )
-            assert [v.policy_version for v in versions] == [2, 3]
+            assert [v.policy_version for v in versions] == [3, 4]
 
             latest = await get_latest_policy_version(session)
             assert latest is not None
-            assert latest.policy_version == 3
+            assert latest.policy_version == 4
             assert latest.reservations.provisional_expiry_days == 21
     finally:
         await engine.dispose()

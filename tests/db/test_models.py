@@ -17,10 +17,12 @@ from app.db.base import Base
 from app.db.models import (
     AuditEvent,
     DecisionRun,
+    DocumentPage,
     Extraction,
     FieldEvidence,
     Invoice,
     InvoiceLine,
+    PipelineJob,
     POCandidate,
     PolicyVersion,
     POLine,
@@ -52,11 +54,13 @@ EXPECTED_TABLES: set[str] = {
     "review_actions",
     "audit_events",
     "policy_versions",
+    "pipeline_jobs",
+    "document_pages",
 }
 
 
-def test_all_15_models_importable() -> None:
-    """All 15 SQLAlchemy model classes must be importable from app.db.models."""
+def test_all_models_importable() -> None:
+    """All SQLAlchemy model classes must be importable from app.db.models."""
     model_classes = [
         Vendor,
         VendorAlias,
@@ -73,15 +77,17 @@ def test_all_15_models_importable() -> None:
         ReviewAction,
         AuditEvent,
         PolicyVersion,
+        PipelineJob,
+        DocumentPage,
     ]
-    assert len(model_classes) == 15
+    assert len(model_classes) == 17
     assert {cls.__tablename__ for cls in model_classes} == EXPECTED_TABLES
     for cls in model_classes:
         assert repr(cls())  # __repr__ works cleanly on every model
 
 
 def test_metadata_contains_all_expected_tables() -> None:
-    """Base.metadata.tables must contain all 15 expected tables."""
+    """Base.metadata.tables must contain all expected tables."""
     assert set(Base.metadata.tables.keys()) == EXPECTED_TABLES
 
 

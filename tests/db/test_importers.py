@@ -106,7 +106,7 @@ async def test_sample_data_covers_required_scenarios(session: AsyncSession) -> N
     abc = await session.get(Vendor, "V-001")
     assert abc is not None
     assert abc.legal_name == "ABC Supplies Pvt Ltd"
-    assert abc.tax_id == "27AAAAA0000A1Z5"
+    assert abc.tax_id == "27AAAAA0000A1Z2"
     assert abc.allowed_currencies == ["INR", "USD"]
 
     split_po = await session.get(PurchaseOrder, "PO-100000")

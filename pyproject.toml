@@ -87,7 +87,7 @@ forbidden_modules = ["app.db", "app.extraction", "app.ocr", "app.api"]
 name = "Extraction layer independence"
 type = "forbidden"
 source_modules = ["app.extraction"]
-forbidden_modules = ["app.decision", "app.evidence"]
+forbidden_modules = ["app.decision", "app.evidence", "app.db", "app.api", "app.pipeline"]
 
 [[tool.importlinter.contracts]]
 name = "Contracts layer neutrality"
