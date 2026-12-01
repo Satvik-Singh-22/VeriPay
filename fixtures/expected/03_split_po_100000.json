@@ -12,6 +12,29 @@
         "reason_codes": [
           "ALL_CHECKS_PASSED"
         ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-SPLIT-60",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-100000",
+        "currency": "INR",
+        "subtotal": "60000.00",
+        "tax_total": "0.00",
+        "grand_total": "60000.00",
+        "line_items": [
+          {
+            "description": "Consulting services",
+            "quantity": "60",
+            "unit": "HRS",
+            "unit_price": "1000.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "60000.00"
+          }
+        ]
       }
     },
     {
@@ -23,6 +46,29 @@
         "reason_codes": [
           "ALL_CHECKS_PASSED"
         ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-SPLIT-40",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-100000",
+        "currency": "INR",
+        "subtotal": "40000.00",
+        "tax_total": "0.00",
+        "grand_total": "40000.00",
+        "line_items": [
+          {
+            "description": "Consulting services",
+            "quantity": "40",
+            "unit": "HRS",
+            "unit_price": "1000.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "40000.00"
+          }
+        ]
       }
     },
     {
@@ -32,11 +78,35 @@
           "NEEDS_REVIEW"
         ],
         "reason_codes": [
-          "PO_EXHAUSTED"
+          "PO_EXHAUSTED",
+          "QTY_EXCEEDS_REMAINING"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-SPLIT-10",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-100000",
+        "currency": "INR",
+        "subtotal": "10000.00",
+        "tax_total": "0.00",
+        "grand_total": "10000.00",
+        "line_items": [
+          {
+            "description": "Consulting services",
+            "quantity": "10",
+            "unit": "HRS",
+            "unit_price": "1000.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "10000.00"
+          }
         ]
       }
     }
   ],
   "notes": "Process in order; A and B reserve 60,000 and 40,000, leaving C with no balance.",
-  "stub": true
+  "stub": false
 }

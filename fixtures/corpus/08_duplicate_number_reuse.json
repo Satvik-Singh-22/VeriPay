@@ -1,0 +1,78 @@
+{
+  "fixture_id": "duplicate_number_reuse",
+  "corpus_row": 8,
+  "description": "Same invoice number reused with a different amount.",
+  "documents": [
+    {
+      "document": "duplicate_number_reuse_original.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-1042",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-50021",
+        "currency": "INR",
+        "subtotal": "50000.00",
+        "tax_total": "9000.00",
+        "grand_total": "59000.00",
+        "line_items": [
+          {
+            "description": "Office Chairs",
+            "quantity": "10",
+            "unit": "NOS",
+            "unit_price": "5000.00",
+            "tax_rate": "18",
+            "tax_amount": "9000.00",
+            "line_total": "59000.00"
+          }
+        ]
+      }
+    },
+    {
+      "document": "duplicate_number_reuse_second.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "INVOICE_NUMBER_REUSED",
+          "PO_EXHAUSTED",
+          "QTY_EXCEEDS_REMAINING"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-1042",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-50021",
+        "currency": "INR",
+        "subtotal": "25000.00",
+        "tax_total": "4500.00",
+        "grand_total": "29500.00",
+        "line_items": [
+          {
+            "description": "Office Chairs",
+            "quantity": "5",
+            "unit": "NOS",
+            "unit_price": "5000.00",
+            "tax_rate": "18",
+            "tax_amount": "4500.00",
+            "line_total": "29500.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

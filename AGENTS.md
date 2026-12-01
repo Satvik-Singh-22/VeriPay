@@ -46,18 +46,25 @@ uvicorn app.api.main:app --reload
 
 `asyncio_mode = "auto"` is enabled, so async tests do not need a marker.
 
-## Current state (2026-11-30)
+## Current state (2026-12-01)
 
-- M0 is approved (owner sign-off 2026-11-29); the exit gate passed. M1 is unblocked and, as of
-  2026-11-30, completed end to end (T1.1–T1.8 + M1 exit gate).
-- The API now exposes `POST /invoices` and `GET /invoices/{id}/audit`; the pipeline runs
-  typed → text_extracted → fields_extracted → normalised via the DB-backed job queue
-  (`app/pipeline/`).
-- `app/extraction`, `app/normalisation`, `app/ocr`, `app/tax` and `app/validation` contain the
-  M1 implementations; `app/evidence` and `app/decision` are still empty stubs (M2).
+- M0–M4 are complete; the M4 exit gate passed with a 0.00% false approval rate over 39 labelled
+  documents.
+- The API exposes `POST /invoices`, `GET /invoices`, `GET /invoices/{id}`,
+  `GET /invoices/{id}/audit`, `GET /invoices/{id}/result`, `GET /invoices/{id}/file` and
+  `POST /invoices/{id}/reprocess`; the pipeline runs typed → text_extracted → fields_extracted →
+  normalised → evidence_gathered → decided via the DB-backed job queue (`app/pipeline/`).
+- Ingestion, listing, audit and reprocessing require authentication (`Authorization: Bearer` or the
+  signed browser session). Logs are scrubbed, security headers are set, and storage can optionally
+  be encrypted at rest.
+- `app/extraction`, `app/normalisation`, `app/ocr`, `app/tax`, `app/validation`, `app/evidence`,
+  `app/decision`, `app/review` and the API are implemented.
 - Reference data lives in `fixtures/reference/` (four CSVs) and is loaded with
-  `python -m scripts.load_fixtures`; fixture PDFs are generated on the fly by the test helpers in
-  `tests/support/pdfs.py`.
+  `python -m scripts.load_fixtures`; fixture PDFs are generated on the fly by the helpers in
+  `tests/support/fixtures.py`.
+- `scripts/run_fixtures.py` runs the 16 Spec s11 fixtures plus the 16-file corpus against an
+  isolated database and writes `docs/METRICS.md`; `scripts/export_fixtures.py` materialises the
+  PDFs for the walkthrough in `docs/DEMO.md`.
 - Tesseract English data is fetched into the project-local `tessdata/` via
   `python -m scripts.fetch_tessdata`.
 

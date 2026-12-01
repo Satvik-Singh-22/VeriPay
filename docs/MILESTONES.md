@@ -72,7 +72,7 @@ docs/             spec, milestones, assumptions
 | M1 Ingestion and extraction | Done | 2026-11-30 | 2026-11-30 |
 | M2 Evidence and decision engine | Done | 2026-12-01 | 2026-12-01 |
 | M3 Review workflow | Done | 2026-12-01 | 2026-12-01 |
-| M4 Dashboard, hardening, metrics | Not started | | |
+| M4 Dashboard, hardening, metrics | Done | 2026-12-01 | 2026-12-01 |
 | M5 Extensions (optional) | Not started | | |
 
 ---
@@ -287,36 +287,55 @@ Goal: a human can resolve uncertain invoices, and every action is audited and pa
 - Depends on: M3. Spec: s10.
 - Show all required sections (invoice details, line items, PO matching, vendor validation, financial analysis, duplicate analysis, validation summary, decision, explanation, audit trail) and a link to the original PDF.
 - **Acceptance:** each section renders for APPROVED, NEEDS_REVIEW and REJECTED fixtures; three-way matching is displayed as "not implemented".
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `GET /invoices` filtered list ([listing.py](file:///home/satvik/Documents/VeriPay/app/review/listing.py), [review.py](file:///home/satvik/Documents/VeriPay/app/api/review.py)), `audit_events`/`file_url`/`three_way_matching` in [payload.py](file:///home/satvik/Documents/VeriPay/app/review/payload.py), `GET /invoices/{id}/result` + filterable dashboard & audit viewer templates; 10 tests pass (`test_result_and_list.py` + `test_review_ui.py`), `ruff`, `mypy`, `lint-imports` clean.
 
 ### T4.2 Error handling and recovery
 - Depends on: T1.2.
 - Clear processing errors, input preserved on any failure, retry from the failed stage, no lost invoices.
 - **Acceptance:** fault-injection tests per stage leave the invoice in a recoverable state with an audit event.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `STAGE_ERROR_CODES` and `reprocess_from_stage` in
+  [runner.py](file:///home/satvik/Documents/VeriPay/app/pipeline/runner.py); scrubbed
+  `last_error` carries the code and exception class only; `POST /invoices/{id}/reprocess`,
+  reviewer-screen **Retry failed stage**, and `tests/pipeline/test_recovery.py` fault-inject every
+  stage plus `tests/api/test_reprocess.py`; originals stay byte-identical and all 305 tests pass.
 
 ### T4.3 Security basics
 - Depends on: T3.3. Spec: s13 (original requirements), hard rule 11.
 - Authentication and roles, upload validation, encryption at rest where feasible, log scrubbing, retention note in README.
 - **Acceptance:** a test scans logs from a full fixture run and finds no invoice text, amounts or vendor names.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — HMAC-SHA256 signed expiring `HttpOnly` cookies and bearer auth
+  on ingestion/audit/list/reprocess in [auth/__init__.py](file:///home/satvik/Documents/VeriPay/app/auth/__init__.py);
+  security headers; [logging.py](file:///home/satvik/Documents/VeriPay/app/logging.py) scrubbing
+  filter; optional Fernet encryption at rest in [storage.py](file:///home/satvik/Documents/VeriPay/app/storage.py);
+  `SECRET_KEY`/`SESSION_TTL_SECONDS`/`STORAGE_ENCRYPTION_KEY`/`RETENTION_DAYS` documented in
+  `.env.example` and README; `tests/security/test_security_basics.py` (15 tests).
 
 ### T4.4 Fixture completion and metrics
 - Depends on: M2. Spec: s11.
 - Produce all fixture PDFs (text, scanned, degraded, edge cases) and a script `scripts/run_fixtures.py` that prints actual vs expected decisions and reason codes, and reports: false approval rate, critical-field extraction accuracy, PO match accuracy, duplicate precision and recall, auto-approval rate, review rate, average processing time.
 - **Acceptance:** false approval rate on the fixtures is zero; any failing fixture is listed with the cause.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — all 16 Spec s11 files populated (`"stub": false`,
+  `expected_canonical`), 16 corpus descriptors added, 39 labelled documents total;
+  [run_fixtures.py](file:///home/satvik/Documents/VeriPay/scripts/run_fixtures.py) runs an isolated
+  temp DB/storage and reports all eight metrics; [METRICS.md](file:///home/satvik/Documents/VeriPay/docs/METRICS.md)
+  shows **0.00% false approval rate** with 100% critical-field, PO-match, duplicate and financial
+  accuracy; `tests/fixtures/test_all_fixtures.py` covers the full run and metric maths.
 
 ### T4.5 Demo script
 - Depends on: T4.1, T4.4.
 - `docs/DEMO.md`: happy path plus the four edge cases, with commands and expected outcomes.
 - **Acceptance:** following the script on a clean checkout reproduces the expected results.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — [DEMO.md](file:///home/satvik/Documents/VeriPay/docs/DEMO.md)
+  covers setup, happy path, edge cases 1–4, retry/reprocess, security checks, metrics and the
+  fixture inventory; `scripts/export_fixtures.py` materialises the PDFs for manual upload.
 
 ### M4 Exit gate
-- [ ] Full fixture run passes and the metrics report is saved to `docs/METRICS.md`
-- [ ] False approval rate reported (target zero)
-- [ ] Demo rehearsed from a clean checkout. Gate result: 
+- [x] Full fixture run passes and the metrics report is saved to `docs/METRICS.md`
+- [x] False approval rate reported (target zero)
+- [x] Demo rehearsed from a clean checkout. Gate result: PASS — 2026-12-01.
+  Full suite 305 passed; `python -m scripts.run_fixtures --write-report docs/METRICS.md` exits 0
+  with 39/39 documents passing and a 0.00% false approval rate; `ruff`, `mypy` and `lint-imports`
+  are clean.
 
 ---
 

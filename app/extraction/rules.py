@@ -28,6 +28,9 @@ _DATE_TOKEN = (
 # single space, so ``INV 1042`` and ``INV-1042`` are both captured. The value
 # must contain a digit and end with an alphanumeric character.
 _DOC_NUMBER = r"(?:[A-Z]{2,}[ \-]?)?[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*"
+# POs are allowed to be entirely alphabetic (for example ``PO-CANCELLED``),
+# unlike invoice numbers, so the PO pattern does not require a digit.
+_PO_DOC_NUMBER = r"(?:[A-Z]{2,}[ \-]?)?[A-Z0-9][A-Z0-9/\-]*"
 
 _INVOICE_NUMBER_RE = re.compile(
     r"(?i)\b(?:tax\s+)?(?:invoice|inv)\.?\s*(?:no|number|num|#)\.?\s*[:\-]?\s*"
@@ -37,7 +40,11 @@ _INVOICE_DATE_RE = re.compile(r"(?i)\binvoice\s+date\s*[:\-]?\s*(?P<value>" + _D
 _DUE_DATE_RE = re.compile(r"(?i)\bdue\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")")
 _PO_RE = re.compile(
     r"(?i)\b(?:p\.?\s*o\.?|purchase\s+order)\.?\s*(?:no|number|num|#)?\.?\s*[:\-]?\s*"
-    rf"(?P<value>{_DOC_NUMBER})"
+    rf"(?P<value>{_PO_DOC_NUMBER})"
+)
+_BANK_ACCOUNT_RE = re.compile(
+    r"(?i)\b(?:bank\s+account|account\s+(?:no|number)|a/c\s*(?:no|number)?)"
+    r"\s*[:\-]?\s*(?P<value>[A-Z0-9][A-Z0-9\- ]{5,33})"
 )
 _CURRENCY_RE = re.compile(
     r"(?i)\bcurrency\s*[:\-]?\s*(?P<value>[A-Z]{3}|₹|Rs\.?|\$|USD|INR|€|EUR|£|GBP)"
@@ -213,6 +220,11 @@ def extract_header(
     if match is not None:
         raw = match.match.group("value").strip()
         fields["vendor.tax_id"] = _field(match.page, match.line, raw, raw)
+
+    match = _find_first(pages, _BANK_ACCOUNT_RE)
+    if match is not None:
+        raw = match.match.group("value").strip(" .,;:-")
+        fields["vendor.bank_account"] = _field(match.page, match.line, raw, raw)
 
     match = _find_first(pages, _VENDOR_RE)
     if match is not None:

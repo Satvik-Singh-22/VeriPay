@@ -1,12 +1,17 @@
-"""Authentication and role checks for the review workflow.
+"""Authentication, roles and signed session cookies.
 
-The token store is configuration-based until T4.3 replaces it with a real user
-store. Tokens are accepted as ``Authorization: Bearer`` or as the HttpOnly
-session cookie set by the login page.
+Tokens are accepted as ``Authorization: Bearer`` or as an HMAC-SHA256 signed,
+expiring HttpOnly session cookie set by the login page. The token store is
+configuration-based (``AUTH_TOKENS``) for the demo.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Annotated, Any
@@ -17,6 +22,7 @@ from app.db.session import settings
 
 SESSION_COOKIE = "veripay_session"
 VALID_ROLES = frozenset({"reviewer", "approver"})
+_CLOCK_SKEW_SECONDS = 0
 
 
 @dataclass(frozen=True)
@@ -52,9 +58,13 @@ def token_store() -> dict[str, Principal]:
 
 
 def lookup_token(token: str | None) -> Principal | None:
+    """Return the principal for *token*, comparing in constant time."""
     if not token:
         return None
-    return token_store().get(token)
+    for candidate, principal in token_store().items():
+        if hmac.compare_digest(candidate, token):
+            return principal
+    return None
 
 
 def authenticate(user_id: str, token: str) -> Principal | None:
@@ -65,16 +75,92 @@ def authenticate(user_id: str, token: str) -> Principal | None:
     return principal
 
 
-def _token_from_request(request: Request) -> str | None:
+def _b64encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64decode(raw: str) -> bytes:
+    padding = "=" * (-len(raw) % 4)
+    return base64.urlsafe_b64decode(raw + padding)
+
+
+def _signature(body: str) -> str:
+    return hmac.new(
+        settings.secret_key.encode("utf-8"),
+        body.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def sign_session_cookie(
+    principal: Principal,
+    *,
+    ttl_seconds: int | None = None,
+    now: int | None = None,
+) -> str:
+    """Return ``base64url(payload).hmac_sha256`` for *principal*.
+
+    The payload carries the user id, role and an expiry; nothing else.
+    """
+    if principal.role not in VALID_ROLES:
+        raise ValueError(f"invalid role {principal.role!r}")
+    issued = int(time.time() if now is None else now)
+    ttl = settings.session_ttl_seconds if ttl_seconds is None else ttl_seconds
+    payload = {
+        "sub": principal.user_id,
+        "role": principal.role,
+        "exp": issued + ttl,
+    }
+    body = _b64encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode())
+    return f"{body}.{_signature(body)}"
+
+
+def verify_session_cookie(value: str | None) -> Principal | None:
+    """Verify a signed cookie and return its principal, or ``None``."""
+    if not value or "." not in value:
+        return None
+    body, signature = value.rsplit(".", 1)
+    try:
+        expected = _signature(body)
+    except (UnicodeEncodeError, AttributeError):
+        return None
+    if not hmac.compare_digest(expected, signature):
+        return None
+    try:
+        payload = json.loads(_b64decode(body))
+    except (ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    user_id = payload.get("sub")
+    role = payload.get("role")
+    expires = payload.get("exp")
+    if not isinstance(user_id, str) or not user_id:
+        return None
+    if not isinstance(role, str) or role not in VALID_ROLES:
+        return None
+    if not isinstance(expires, int) or expires + _CLOCK_SKEW_SECONDS <= int(time.time()):
+        return None
+    return Principal(user_id=user_id, role=role)
+
+
+def _bearer_token(request: Request) -> str | None:
     header = request.headers.get("authorization")
     if header and header.lower().startswith("bearer "):
         return header[7:].strip()
-    return request.cookies.get(SESSION_COOKIE)
+    return None
+
+
+def _principal_from_request(request: Request) -> Principal | None:
+    token = _bearer_token(request)
+    if token is not None:
+        return lookup_token(token)
+    return verify_session_cookie(request.cookies.get(SESSION_COOKIE))
 
 
 async def optional_user(request: Request) -> Principal | None:
     """Return the caller, or ``None`` when unauthenticated."""
-    return lookup_token(_token_from_request(request))
+    return _principal_from_request(request)
 
 
 async def current_user(
@@ -127,5 +213,7 @@ __all__ = [
     "optional_user",
     "parse_tokens",
     "require_role",
+    "sign_session_cookie",
     "token_store",
+    "verify_session_cookie",
 ]

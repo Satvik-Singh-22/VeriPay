@@ -39,10 +39,14 @@ async def storage_dir(tmp_path: pathlib.Path, monkeypatch) -> pathlib.Path:
     return root
 
 
+HEADERS = {"Authorization": "Bearer reviewer-token"}
+
+
 async def _upload(client: AsyncClient, data: bytes, filename: str = "invoice.pdf"):
     return await client.post(
         "/invoices",
         files={"file": (filename, data, "application/pdf")},
+        headers=HEADERS,
     )
 
 
@@ -125,7 +129,7 @@ async def test_audit_endpoint_returns_received_event(client: AsyncClient) -> Non
     assert upload.status_code == 202
     invoice_id = upload.json()["invoice_id"]
 
-    audit = await client.get(f"/invoices/{invoice_id}/audit")
+    audit = await client.get(f"/invoices/{invoice_id}/audit", headers=HEADERS)
     assert audit.status_code == 200
     body = audit.json()
     assert body["invoice_id"] == invoice_id

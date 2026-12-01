@@ -414,6 +414,8 @@ async def test_extraction_failed_is_audited(
 
             events = await AuditRepository(session).list_for_invoice(intake.invoice_id)
             assert events[-1].result == "failed"
-            assert events[-1].detail_json["reason_code"] == "EXTRACTION_FAILED"
+            # The failure is injected at the first stage, so the operational
+            # code is the intake code (T4.2 stage-specific error mapping).
+            assert events[-1].detail_json["reason_code"] == "INTAKE_FAILED"
     finally:
         runner_module.run_stage = original

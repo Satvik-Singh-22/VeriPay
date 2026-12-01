@@ -83,6 +83,51 @@
     .recon th, .recon td { padding: 6px 8px; border-bottom: 1px dotted var(--rule); font-size: 13px; }
     .muted { color: var(--muted); }
     .error { color: var(--oxide); }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      align-items: end;
+      padding: 14px 18px;
+      background: var(--panel);
+      border: 1px solid var(--rule);
+      margin-bottom: 18px;
+    }
+    .filter-bar label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 24px;
+      padding: 10px 0 16px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1px solid var(--rule);
+      font-size: 12px;
+      background: var(--panel);
+    }
+    .pill-APPROVED { border-color: var(--green); color: var(--green); }
+    .pill-NEEDS_REVIEW { border-color: var(--ochre); color: var(--ochre); }
+    .pill-REJECTED { border-color: var(--oxide); color: var(--oxide); }
+    .notice-box {
+      padding: 10px 12px;
+      border-left: 3px solid var(--ochre);
+      background: #F1EFE6;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .pdf-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    details.val-group { margin-top: 8px; }
+    details.val-group summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
   {% block head %}{% endblock %}

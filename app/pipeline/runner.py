@@ -18,8 +18,22 @@ from app.db.repositories import AuditRepository, InvoiceRepository, JobRepositor
 from app.db.session import settings
 from app.ocr.base import OcrEngine
 from app.ocr.tesseract import TesseractOcrEngine
-from app.pipeline.stages import StageResult, next_stage, run_stage
+from app.pipeline.stages import STAGES, StageResult, next_stage, run_stage
 from app.policy.schema import Policy
+
+# Operational error codes are deliberately separate from the Spec s5 decision
+# reason codes: they describe a broken stage, not an invoice finding. The
+# summary stored in ``pipeline_jobs.last_error`` is the exception *type* only,
+# never the message, because messages can contain invoice content.
+STAGE_ERROR_CODES: dict[str, str] = {
+    "typed": "INTAKE_FAILED",
+    "text_extracted": "OCR_FAILED",
+    "fields_extracted": "EXTRACTION_FAILED",
+    "normalised": "NORMALISATION_FAILED",
+    "evidence_gathered": "EVIDENCE_FAILED",
+    "decided": "DECISION_FAILED",
+}
+FALLBACK_ERROR_CODE = "PIPELINE_FAILED"
 
 
 @dataclass(frozen=True)
@@ -38,6 +52,16 @@ def default_ocr_engine() -> OcrEngine:
     return TesseractOcrEngine(tessdata_dir=Path(settings.tessdata_dir))
 
 
+def stage_error_code(stage: str) -> str:
+    """Return the operational error code for *stage*."""
+    return STAGE_ERROR_CODES.get(stage, FALLBACK_ERROR_CODE)
+
+
+def _error_summary(stage: str, exc: BaseException) -> str:
+    """Build a content-free error summary: code plus exception class only."""
+    return f"{stage_error_code(stage)}: {type(exc).__name__}"
+
+
 async def _audit_failure(
     session: AsyncSession,
     invoice_id: str,
@@ -49,7 +73,7 @@ async def _audit_failure(
         stage=stage,
         actor="system",
         result="failed",
-        detail={"reason_code": "EXTRACTION_FAILED", "error_type": error_type},
+        detail={"reason_code": stage_error_code(stage), "error_type": error_type},
     )
 
 
@@ -85,7 +109,7 @@ async def _process_job(
             )
     except Exception as exc:  # noqa: BLE001 - every stage failure is recorded
         error_type = type(exc).__name__
-        await jobs.mark_failed(job, "EXTRACTION_FAILED")
+        await jobs.mark_failed(job, _error_summary(job.stage, exc))
         await _audit_failure(session, job.invoice_id, job.stage, error_type)
         await session.commit()
         return JobOutcome(job.job_id, job.invoice_id, job.stage, "failed")
@@ -166,6 +190,66 @@ async def run_invoice(
     return outcomes
 
 
+def _resolve_stage(all_jobs: list[PipelineJob], stage: str | None) -> str:
+    """Resolve ``None``/``"failed"`` to the stage a retry should resume from."""
+    resolved = stage
+    if resolved in (None, "", "failed"):
+        failed = [job for job in all_jobs if job.status == "failed"]
+        if failed:
+            resolved = max(failed, key=_stage_order).stage
+        else:
+            pending = [job for job in all_jobs if job.status != "done"]
+            if not pending:
+                raise ValueError("invoice has no failed or pending stage to reprocess")
+            resolved = min(pending, key=_stage_order).stage
+    if resolved not in STAGES:
+        raise ValueError(f"unknown pipeline stage {resolved!r}")
+    return resolved
+
+
+async def reprocess_from_stage(
+    session: AsyncSession,
+    invoice_id: str,
+    stage: str | None = None,
+    *,
+    actor: str = "system",
+) -> str:
+    """Reset an invoice's jobs so a retry resumes from *stage*.
+
+    The stage and every later stage are returned to ``pending``. Earlier stages
+    stay ``done`` so completed work is not repeated. A ``reprocess_requested``
+    audit event records the request; the caller decides when to drain the queue.
+    Returns the resolved stage name.
+    """
+    invoice = await InvoiceRepository(session).get(invoice_id)
+    if invoice is None:
+        raise ValueError(f"invoice {invoice_id!r} not found")
+
+    jobs = JobRepository(session)
+    all_jobs = await jobs.list_for_invoice(invoice_id)
+    resolved = _resolve_stage(all_jobs, stage)
+    index = STAGES.index(resolved)
+
+    requeued = False
+    for job in all_jobs:
+        if _stage_order(job) >= index:
+            await jobs.requeue(job)
+            requeued = True
+    if not requeued:
+        await jobs.enqueue(invoice_id, resolved)
+
+    previous_status = "received" if index == 0 else STAGES[index - 1]
+    await InvoiceRepository(session).update_status(invoice, previous_status)
+    await AuditRepository(session).append(
+        invoice_id=invoice_id,
+        stage="reprocess_requested",
+        actor=actor,
+        result="queued",
+        detail={"from_stage": resolved},
+    )
+    return resolved
+
+
 async def run_all(
     session: AsyncSession,
     policy: Policy,
@@ -190,10 +274,13 @@ async def current_status(session: AsyncSession, invoice_id: str) -> str | None:
 
 
 __all__ = [
+    "STAGE_ERROR_CODES",
     "JobOutcome",
     "current_status",
     "default_ocr_engine",
+    "reprocess_from_stage",
     "run_all",
     "run_invoice",
     "run_once",
+    "stage_error_code",
 ]

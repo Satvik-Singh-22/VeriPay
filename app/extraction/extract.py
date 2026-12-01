@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -50,6 +52,12 @@ def _parse_value(path: str, raw: str) -> Any:
         return normalise_currency(raw)
     if path == "vendor.name":
         return normalise_vendor_name(raw)
+    if path == "vendor.bank_account":
+        digits = re.sub(r"[^0-9A-Za-z]", "", raw).upper()
+        if not digits:
+            return None
+        # Only a fingerprint is kept; raw account numbers never enter the DB.
+        return hashlib.sha256(digits.encode("utf-8")).hexdigest()
     if path in _TEXT_PATHS:
         return raw.strip() or None
     return raw.strip() or None

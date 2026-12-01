@@ -12,9 +12,11 @@
         "reason_codes": [
           "INPUT_UNREADABLE_FILE"
         ]
-      }
+      },
+      "expected_intake_error": "INPUT_UNREADABLE_FILE",
+      "expected_canonical": null
     }
   ],
   "notes": "Clear intake failure; preserve the original file.",
-  "stub": true
+  "stub": false
 }

@@ -12,9 +12,32 @@
         "reason_codes": [
           "ALL_CHECKS_PASSED"
         ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-11800",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-11800",
+        "currency": "INR",
+        "subtotal": "10000.00",
+        "tax_total": "1800.00",
+        "grand_total": "11802.00",
+        "line_items": [
+          {
+            "description": "Laptop",
+            "quantity": "1",
+            "unit": "NOS",
+            "unit_price": "10000.00",
+            "tax_rate": "18",
+            "tax_amount": "1800.00",
+            "line_total": "11800.00"
+          }
+        ]
       }
     }
   ],
   "notes": "Variance of 2 is inside the absolute and percentage tolerances and must be explained.",
-  "stub": true
+  "stub": false
 }

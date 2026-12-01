@@ -12,11 +12,25 @@
         "reason_codes": [
           "FIELD_MISSING",
           "FIELD_LOW_CONFIDENCE",
-          "PO_NOT_FOUND"
+          "PO_NOT_FOUND",
+          "VENDOR_UNKNOWN"
         ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": null,
+        "vendor_tax_id": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "po_number": null,
+        "currency": null,
+        "subtotal": "50000.00",
+        "tax_total": "4500.00",
+        "grand_total": null,
+        "line_items": []
       }
     }
   ],
   "notes": "No value may be invented; unreadable fields stay null and force review.",
-  "stub": true
+  "stub": false
 }

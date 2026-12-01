@@ -1,0 +1,42 @@
+{
+  "fixture_id": "approved_zero_tax",
+  "corpus_row": 2,
+  "description": "A legitimately stated zero tax total is 0, not null.",
+  "documents": [
+    {
+      "document": "approved_zero_tax.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-26001",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-100000",
+        "currency": "INR",
+        "subtotal": "20000.00",
+        "tax_total": "0.00",
+        "grand_total": "20000.00",
+        "line_items": [
+          {
+            "description": "Consulting services",
+            "quantity": "20",
+            "unit": "HRS",
+            "unit_price": "1000.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "20000.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

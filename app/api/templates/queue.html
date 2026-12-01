@@ -2,7 +2,9 @@
 {% block title %}Review queue — VeriPay{% endblock %}
 {% block body %}
 <header style="padding: 18px 24px; border-bottom: 1px solid var(--rule); display:flex; justify-content:space-between; align-items:baseline;">
-  <h1 class="serif" style="margin:0; font-size:24px;">Review queue</h1>
+  <div>
+    <h1 class="serif" style="margin:0; font-size:24px;">Invoice ledger &amp; review queue</h1>
+  </div>
   <div>
     <span class="muted">{{ principal.user_id }} ({{ principal.role }})</span>
     <form method="post" action="/logout" style="display:inline; margin-left:12px;">
@@ -11,19 +13,86 @@
   </div>
 </header>
 <main style="padding: 24px;">
+  <form method="get" action="/review" class="filter-bar">
+    <div>
+      <label for="f-status">Status</label>
+      <select id="f-status" name="status">
+        <option value="">All statuses</option>
+        {% for s in ["received", "typed", "text_extracted", "fields_extracted", "normalised", "evidence_gathered", "decided", "in_review", "approved", "rejected"] %}
+        <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-decision">Decision</label>
+      <select id="f-decision" name="decision">
+        <option value="">All decisions</option>
+        {% for d in ["APPROVED", "NEEDS_REVIEW", "REJECTED"] %}
+        <option value="{{ d }}" {% if filters.decision == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="f-vendor">Vendor</label>
+      <input id="f-vendor" type="text" name="vendor" value="{{ filters.vendor }}" placeholder="Vendor name">
+    </div>
+    <div>
+      <label for="f-from">From date</label>
+      <input id="f-from" type="date" name="date_from" value="{{ filters.date_from }}">
+    </div>
+    <div>
+      <label for="f-to">To date</label>
+      <input id="f-to" type="date" name="date_to" value="{{ filters.date_to }}">
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" type="submit">Filter</button>
+      <a class="btn secondary" href="/review">Reset</a>
+    </div>
+  </form>
+
+  <div class="summary-strip">
+    <span>Showing <strong class="mono">{{ summary.total }}</strong> invoices</span>
+    <span class="flag-accepted">Approved: <strong class="mono">{{ summary.approved }}</strong></span>
+    <span class="flag-review">Needs review: <strong class="mono">{{ summary.needs_review }}</strong></span>
+    <span class="flag-low">Rejected: <strong class="mono">{{ summary.rejected }}</strong></span>
+  </div>
+
   <table class="queue-table">
-    <thead><tr><th>Invoice</th><th>Status</th><th>Decision</th><th>Received</th><th></th></tr></thead>
+    <thead>
+      <tr>
+        <th>Invoice</th>
+        <th>Vendor</th>
+        <th>Invoice #</th>
+        <th>Total</th>
+        <th>Status</th>
+        <th>Decision</th>
+        <th>Received</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
     <tbody>
     {% for row in rows %}
       <tr>
         <td class="mono">{{ row.invoice_id[:8] }}…</td>
+        <td>{{ row.vendor_name or '—' }}</td>
+        <td class="mono">{{ row.invoice_number or '—' }}</td>
+        <td class="mono">{{ row.currency or '' }} {{ row.grand_total if row.grand_total is not none else '—' }}</td>
         <td>{{ row.status }}</td>
-        <td class="mono">{{ row.decision }}</td>
-        <td class="muted">{{ row.received_at }}</td>
-        <td><a href="/review/{{ row.invoice_id }}">Open</a></td>
+        <td>
+          {% if row.decision %}
+          <span class="mono pill pill-{{ row.decision }}">{{ row.decision }}</span>
+          {% else %}
+          <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td class="muted">{{ row.received_display }}</td>
+        <td>
+          <a href="/review/{{ row.invoice_id }}">Review</a> ·
+          <a href="/invoices/{{ row.invoice_id }}/result">Result</a>
+        </td>
       </tr>
     {% else %}
-      <tr><td colspan="5" class="muted">No invoices awaiting review.</td></tr>
+      <tr><td colspan="8" class="muted">No invoices match the current filter.</td></tr>
     {% endfor %}
     </tbody>
   </table>

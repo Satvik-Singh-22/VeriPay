@@ -1,0 +1,42 @@
+{
+  "fixture_id": "pending_vendor",
+  "corpus_row": 5,
+  "description": "Vendor is pending approval.",
+  "documents": [
+    {
+      "document": "pending_vendor.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "VENDOR_PENDING"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "XYZ TRADERS",
+        "vendor_tax_id": "29BBBBB1111B2ZI",
+        "invoice_number": "INV-PENDING-1",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-70001",
+        "currency": "INR",
+        "subtotal": "25000.00",
+        "tax_total": "0.00",
+        "grand_total": "25000.00",
+        "line_items": [
+          {
+            "description": "Stationery bundle",
+            "quantity": "50",
+            "unit": "NOS",
+            "unit_price": "500.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "25000.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

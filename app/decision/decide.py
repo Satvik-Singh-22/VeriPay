@@ -11,6 +11,7 @@ from app.contracts.invoice import CanonicalInvoice
 from app.decision.explanation import generate_explanation
 from app.decision.result import DecisionResult, Finding
 from app.policy.schema import Policy
+from app.tax.gstin import validate_gstin
 
 
 def _severity(policy: Policy, reason_code: str) -> str:
@@ -517,6 +518,12 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
         # basic length 15
         if len(gstin) != 15:
             tax_issues.append("GSTIN_LENGTH")
+        else:
+            ok, tax_reason = validate_gstin(
+                gstin, checksum=policy.validation.gstin_checksum_required
+            )
+            if not ok and tax_reason:
+                tax_issues.append(f"GSTIN_{tax_reason.upper()}")
     # CGST+SGST vs IGST consistency from tax breakdown
     if invoice.tax and invoice.tax.breakdown:
         cgst = sum(

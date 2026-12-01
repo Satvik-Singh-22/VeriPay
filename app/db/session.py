@@ -22,12 +22,18 @@ class Settings(BaseSettings):
     storage_dir: str = "./var"
     tessdata_dir: str = "./tessdata"
     # Demo token store: comma-separated ``user_id:role:token`` entries.
-    # T4.3 replaces this with a real user/session store.
     auth_tokens: str = (
         "reviewer:reviewer:reviewer-token,"
         "approver:approver:approver-token,"
         "approver2:approver:approver2-token"
     )
+    # HMAC key for signed session cookies. Override in production.
+    secret_key: str = "dev-insecure-secret-change-me"
+    session_ttl_seconds: int = 60 * 60 * 8
+    # Optional Fernet key for encryption at rest. Requires ``cryptography``.
+    storage_encryption_key: str | None = None
+    # Data-retention window for PDFs, audit rows and review history (7 years).
+    retention_days: int = 2555
 
     model_config = SettingsConfigDict(
         env_file=".env",

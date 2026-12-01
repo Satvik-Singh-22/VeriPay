@@ -1,0 +1,42 @@
+{
+  "fixture_id": "approved_half_po",
+  "corpus_row": 1,
+  "description": "A partial-quantity invoice inside the remaining PO balance.",
+  "documents": [
+    {
+      "document": "approved_half_po.pdf",
+      "expected": {
+        "decisions": [
+          "APPROVED"
+        ],
+        "reason_codes": [
+          "ALL_CHECKS_PASSED"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-HALF-1",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-50021",
+        "currency": "INR",
+        "subtotal": "25000.00",
+        "tax_total": "4500.00",
+        "grand_total": "29500.00",
+        "line_items": [
+          {
+            "description": "Office Chairs",
+            "quantity": "5",
+            "unit": "NOS",
+            "unit_price": "5000.00",
+            "tax_rate": "18",
+            "tax_amount": "4500.00",
+            "line_total": "29500.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

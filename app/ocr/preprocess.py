@@ -28,19 +28,45 @@ def binarise(gray: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     return binary
 
 
+def _projection_skew_angle(binary: np.ndarray[Any, Any]) -> float:
+    """Estimate page skew from the horizontal ink projection.
+
+    ``minAreaRect`` over all foreground pixels is unreliable for full pages:
+    the page rectangle itself dominates and produces a large false angle. A
+    projection-profile search over a bounded range is slower per page but only
+    rotates when the text rows genuinely align better at a non-zero angle.
+    """
+    # Work on a quarter-size image; the winning angle is applied to the full
+    # resolution page once.
+    small = cv2.resize(binary, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_AREA)
+    height, width = small.shape[:2]
+    ink = (small < 128).astype(np.float32)
+    best_angle = 0.0
+    best_score = -1.0
+    for angle in np.arange(-10.0, 10.0 + 0.25, 0.5):
+        rotated: np.ndarray[Any, Any]
+        if abs(angle) < 1e-6:
+            rotated = ink
+        else:
+            matrix = cv2.getRotationMatrix2D((width / 2, height / 2), float(angle), 1.0)
+            rotated = cv2.warpAffine(
+                ink,
+                matrix,
+                (width, height),
+                flags=cv2.INTER_NEAREST,
+                borderValue=0,
+            )
+        score = float(np.var(rotated.sum(axis=1)))
+        if score > best_score:
+            best_score = score
+            best_angle = float(angle)
+    return best_angle
+
+
 def deskew(binary: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """Rotate a binarised page so text baselines are horizontal."""
-    foreground = np.column_stack(np.where(binary < 128))
-    if foreground.size == 0 or len(foreground) < 20:
-        return binary
-
-    angle = cv2.minAreaRect(foreground.astype(np.float32))[-1]
-    if angle < -45:
-        angle = -(90 + angle)
-    else:
-        angle = -angle
-
-    if abs(angle) < 0.5 or abs(angle) > 45:
+    angle = _projection_skew_angle(binary)
+    if abs(angle) < 0.5 or abs(angle) > 10:
         return binary
 
     height, width = binary.shape[:2]

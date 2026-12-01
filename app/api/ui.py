@@ -7,19 +7,25 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SessionDep
-from app.auth import SESSION_COOKIE, Principal, authenticate, optional_user
-from app.db.models import DecisionRun, Invoice
+from app.auth import (
+    SESSION_COOKIE,
+    Principal,
+    authenticate,
+    optional_user,
+    sign_session_cookie,
+)
 from app.db.repositories import InvoiceRepository
+from app.db.session import settings
+from app.pipeline.runner import default_ocr_engine, reprocess_from_stage, run_invoice
 from app.policy.loader import get_active_policy
 from app.review.corrections import apply_correction
 from app.review.errors import ReviewError
+from app.review.listing import list_invoices
 from app.review.payload import build_review_payload
 from app.review.po_selection import select_po
 from app.review.resolution import resolve
@@ -72,10 +78,10 @@ async def login_submit(
     response = RedirectResponse(url=next or "/review", status_code=303)
     response.set_cookie(
         SESSION_COOKIE,
-        principal.token,
+        sign_session_cookie(principal),
         httponly=True,
         samesite="lax",
-        max_age=60 * 60 * 8,
+        max_age=settings.session_ttl_seconds,
     )
     return response
 
@@ -88,30 +94,34 @@ async def logout() -> RedirectResponse:
 
 
 @router.get("/review", response_class=HTMLResponse)
-async def review_queue(request: Request, session: SessionDep) -> Any:
+async def review_queue(
+    request: Request,
+    session: SessionDep,
+    status: str | None = Query(default=None),
+    decision: str | None = Query(default=None),
+    vendor: str | None = Query(default=None),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+) -> Any:
     principal = await _current_user(request)
     if principal is None:
         return _login_redirect("/review")
     policy = get_active_policy()
-    stmt = (
-        select(Invoice)
-        .where(Invoice.status.in_(["decided", "in_review", "approved", "rejected"]))
-        .order_by(Invoice.received_at.desc())
+    listing = await list_invoices(
+        session,
+        status=status or None,
+        decision=decision or None,
+        vendor=vendor or None,
+        date_from=date_from or None,
+        date_to=date_to or None,
     )
-    invoices = list((await session.execute(stmt)).scalars().all())
-    rows: list[dict[str, str]] = []
-    for invoice in invoices:
-        run = await _latest_run(session, invoice.invoice_id)
-        rows.append(
-            {
-                "invoice_id": invoice.invoice_id,
-                "status": invoice.status,
-                "decision": run.decision if run is not None else "-",
-                "received_at": invoice.received_at.strftime("%Y-%m-%d %H:%M")
-                if invoice.received_at
-                else "",
-            }
-        )
+    rows = listing["items"]
+    summary = {
+        "total": listing["total"],
+        "approved": sum(1 for r in rows if r.get("decision") == "APPROVED"),
+        "needs_review": sum(1 for r in rows if r.get("decision") == "NEEDS_REVIEW"),
+        "rejected": sum(1 for r in rows if r.get("decision") == "REJECTED"),
+    }
     return templates.TemplateResponse(
         request,
         "queue.html",
@@ -120,12 +130,48 @@ async def review_queue(request: Request, session: SessionDep) -> Any:
             "principal": principal,
             "policy": policy,
             "rows": rows,
+            "summary": summary,
+            "filters": {
+                "status": status or "",
+                "decision": decision or "",
+                "vendor": vendor or "",
+                "date_from": date_from or "",
+                "date_to": date_to or "",
+            },
         },
     )
 
 
 
-...
+@router.post("/review/{invoice_id}/reprocess")
+async def ui_reprocess(invoice_id: str, request: Request, session: SessionDep) -> RedirectResponse:
+    principal = await _current_user(request)
+    if principal is None:
+        return _login_redirect(f"/review/{invoice_id}")
+    invoice = await InvoiceRepository(session).get(invoice_id)
+    if invoice is None:
+        return RedirectResponse(url="/review", status_code=303)
+    form = await request.form()
+    policy = get_active_policy()
+    try:
+        await reprocess_from_stage(
+            session,
+            invoice.invoice_id,
+            str(form.get("stage", "failed")),
+            actor=principal.user_id,
+        )
+        await run_invoice(
+            session, invoice.invoice_id, policy, ocr_engine=default_ocr_engine()
+        )
+    except ValueError as exc:
+        await session.rollback()
+        return RedirectResponse(
+            url=f"/review/{invoice_id}?error={quote(str(exc))}", status_code=303
+        )
+    await session.commit()
+    return RedirectResponse(url=f"/review/{invoice_id}", status_code=303)
+
+
 @router.post("/review/{invoice_id}/corrections")
 async def ui_correct(
     invoice_id: str,
@@ -182,18 +228,35 @@ async def review_detail(
             "policy": policy,
             "payload": payload,
             "error": error,
+            "read_only": False,
         },
     )
 
 
-async def _latest_run(session: AsyncSession, invoice_id: str) -> DecisionRun | None:
-    stmt = (
-        select(DecisionRun)
-        .where(DecisionRun.invoice_id == invoice_id)
-        .order_by(DecisionRun.created_at.desc(), DecisionRun.decision_run_id.desc())
-        .limit(1)
+@router.get("/invoices/{invoice_id}/result", response_class=HTMLResponse)
+async def invoice_result_page(
+    invoice_id: str, request: Request, session: SessionDep
+) -> Any:
+    principal = await _current_user(request)
+    if principal is None:
+        return _login_redirect(f"/invoices/{invoice_id}/result")
+    invoice = await InvoiceRepository(session).get(invoice_id)
+    if invoice is None:
+        return RedirectResponse(url="/review", status_code=303)
+    policy = get_active_policy()
+    payload = await build_review_payload(session, invoice, policy)
+    return templates.TemplateResponse(
+        request,
+        "review.html",
+        {
+            "request": request,
+            "principal": principal,
+            "policy": policy,
+            "payload": payload,
+            "error": None,
+            "read_only": True,
+        },
     )
-    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 @router.post("/review/{invoice_id}/select-po")

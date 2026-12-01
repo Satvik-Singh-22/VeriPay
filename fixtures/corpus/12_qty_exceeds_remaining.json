@@ -1,0 +1,43 @@
+{
+  "fixture_id": "qty_exceeds_remaining",
+  "corpus_row": 12,
+  "description": "Invoice quantity exceeds the PO line's remaining quantity.",
+  "documents": [
+    {
+      "document": "qty_exceeds_remaining.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "QTY_EXCEEDS_REMAINING",
+          "AMOUNT_EXCEEDS_REMAINING"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-QTY-1",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-50021",
+        "currency": "INR",
+        "subtotal": "75000.00",
+        "tax_total": "13500.00",
+        "grand_total": "88500.00",
+        "line_items": [
+          {
+            "description": "Office Chairs",
+            "quantity": "15",
+            "unit": "NOS",
+            "unit_price": "5000.00",
+            "tax_rate": "18",
+            "tax_amount": "13500.00",
+            "line_total": "88500.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

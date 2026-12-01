@@ -2,23 +2,40 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 
 from app.api.deps import PolicyDep, SessionDep, policy_dependency
 from app.api.review import router as review_router
 from app.api.ui import router as ui_router
+from app.auth import CurrentUser
 from app.db.repositories import AuditRepository, InvoiceRepository
+from app.logging import configure_logging
 from app.pipeline.intake import IntakeError, receive_invoice
 
 __all__ = ["app", "policy_dependency"]
 
 
+configure_logging()
+
 app = FastAPI(title="VeriPay Invoice Processing")
 app.include_router(review_router)
 app.include_router(ui_router)
+
+
+@app.middleware("http")
+async def security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Add conventional hardening headers to every response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
 
 
 class UploadResponse(BaseModel):
@@ -57,9 +74,11 @@ async def health() -> dict[str, str]:
 async def upload_invoice(
     session: SessionDep,
     policy: PolicyDep,
+    principal: CurrentUser,
     file: Annotated[UploadFile, File(...)],
 ) -> UploadResponse:
     """Accept a PDF invoice, preserve it and enqueue the first pipeline stage."""
+    del principal
     data = await file.read()
     try:
         result = await receive_invoice(session, data, policy)
@@ -80,8 +99,11 @@ async def upload_invoice(
 
 
 @app.get("/invoices/{invoice_id}/audit", response_model=AuditResponse)
-async def get_audit(invoice_id: str, session: SessionDep) -> AuditResponse:
+async def get_audit(
+    invoice_id: str, session: SessionDep, principal: CurrentUser
+) -> AuditResponse:
     """Return the ordered audit trail for an invoice."""
+    del principal
     invoice = await InvoiceRepository(session).get(invoice_id)
     if invoice is None:
         raise HTTPException(status_code=404, detail="invoice not found")

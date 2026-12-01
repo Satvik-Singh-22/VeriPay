@@ -1,8 +1,9 @@
-# Fixture Plan — M0 stub
+# Fixture Plan — completed in M4
 
-Status: planned only. No PDFs or canonical-field expectations exist yet; M1/M4 add the
-documents and fill in the field-level expectations. Each row below has a machine-readable
-stub in `fixtures/expected/*.json`.
+Status: all 16 Spec s11 scenarios are implemented with generated PDFs and canonical expectations in
+`fixtures/expected/*.json`; 16 additional labelled variations live in `fixtures/corpus/*.json`.
+`python -m scripts.export_fixtures --output var/demo` materialises the PDFs and
+`python -m scripts.run_fixtures` reports the metrics.
 
 Reference data for these fixtures lives in `fixtures/reference/`:
 
@@ -16,7 +17,7 @@ Reference data for these fixtures lives in `fixtures/reference/`:
 | 1 | `clean_text_exact_po` | Clean text invoice, exact PO | `clean_text_exact_po.pdf` | APPROVED | ALL_CHECKS_PASSED |
 | 2 | `scanned_partly_unreadable` | Scanned, partly unreadable invoice number, missing PO, unclear total, distorted vendor name (edge case 1) | `scanned_partly_unreadable.pdf` | NEEDS_REVIEW | FIELD_MISSING, FIELD_LOW_CONFIDENCE, PO_NOT_FOUND |
 | 3 | `split_po_100000` | PO of 1,00,000: invoice A 60,000, invoice B 40,000, then invoice C 10,000 (edge case 2) | `split_po_100000_invoice_a.pdf`, `..._b.pdf`, `..._c.pdf` | A: APPROVED, B: APPROVED, C: NEEDS_REVIEW | A/B: ALL_CHECKS_PASSED; C: PO_EXHAUSTED |
-| 4 | `duplicate_rescan` | Same invoice rescanned/compressed; INV-1042 vs INV 1042 (edge case 3) | `duplicate_rescan.pdf` | REJECTED (exact) or NEEDS_REVIEW (likely) | DUPLICATE_CONFIRMED or DUPLICATE_LIKELY |
+| 4 | `duplicate_rescan` | Same invoice rescanned/compressed; INV-1042 vs INV 1042 (edge case 3) | `duplicate_rescan_original.pdf`, `duplicate_rescan.pdf` | Original: APPROVED; rescan: REJECTED (exact) or NEEDS_REVIEW (likely) | ALL_CHECKS_PASSED; DUPLICATE_CONFIRMED or DUPLICATE_LIKELY |
 | 5 | `tax_inclusive_variance` | PO subtotal 10,000, tax 1,800, expected 11,800; invoice tax-inclusive total 11,802 (edge case 4) | `tax_inclusive_variance.pdf` | APPROVED (variance 2) | ALL_CHECKS_PASSED |
 | 6 | `missing_invoice_number` | Missing invoice number | `missing_invoice_number.pdf` | NEEDS_REVIEW | FIELD_MISSING |
 | 7 | `ambiguous_po` | Two similar open POs, none cited | `ambiguous_po.pdf` | NEEDS_REVIEW | PO_AMBIGUOUS |

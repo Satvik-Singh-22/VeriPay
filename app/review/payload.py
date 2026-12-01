@@ -13,6 +13,7 @@ from app.db.models import (
     DecisionRun,
     FieldEvidence,
     Invoice,
+    PipelineJob,
     PurchaseOrder,
     ReviewAction,
     ValidationResult,
@@ -20,7 +21,7 @@ from app.db.models import (
 from app.db.models import (
     POCandidate as POCandidateRow,
 )
-from app.db.repositories import ExtractionRepository
+from app.db.repositories import AuditRepository, ExtractionRepository
 from app.policy.schema import Policy
 
 _CORE_FIELDS: tuple[str, ...] = (
@@ -99,15 +100,31 @@ async def build_review_payload(
     )
 
     actions = await _review_actions(session, invoice.invoice_id)
+    audit_events = await AuditRepository(session).list_for_invoice(invoice.invoice_id)
+    failed_job = await _latest_failed_job(session, invoice.invoice_id)
     failed = [result for result in results if result.status == "failed"]
 
     return {
+        "file_url": f"/invoices/{invoice.invoice_id}/file",
         "invoice": {
             "invoice_id": invoice.invoice_id,
             "status": invoice.status,
             "pdf_type": invoice.pdf_type,
             "received_at": invoice.received_at.isoformat() if invoice.received_at else None,
             "file_sha256": invoice.file_sha256,
+        },
+        "processing_error": (
+            {
+                "stage": failed_job.stage,
+                "error": failed_job.last_error,
+                "attempts": failed_job.attempts,
+            }
+            if failed_job is not None
+            else None
+        ),
+        "three_way_matching": {
+            "status": "not_implemented",
+            "note": "Three-way matching (GRN) is not implemented — requires goods-receipt data.",
         },
         "extraction": {
             "extraction_id": extraction.extraction_id if extraction else None,
@@ -154,6 +171,18 @@ async def build_review_payload(
                 "created_at": row.created_at.isoformat(),
             }
             for row in actions
+        ],
+        "audit_events": [
+            {
+                "event_id": event.event_id,
+                "sequence": event.sequence,
+                "timestamp": event.ts.isoformat(),
+                "stage": event.stage,
+                "actor": event.actor,
+                "result": event.result,
+                "detail": event.detail_json,
+            }
+            for event in audit_events
         ],
     }
 
@@ -293,6 +322,16 @@ async def _review_actions(session: AsyncSession, invoice_id: str) -> list[Review
         .order_by(ReviewAction.created_at.asc())
     )
     return list((await session.execute(stmt)).scalars().all())
+
+
+async def _latest_failed_job(session: AsyncSession, invoice_id: str) -> PipelineJob | None:
+    stmt = (
+        select(PipelineJob)
+        .where(PipelineJob.invoice_id == invoice_id, PipelineJob.status == "failed")
+        .order_by(PipelineJob.job_id.desc())
+        .limit(1)
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 def _result_dict(row: ValidationResult) -> dict[str, Any]:

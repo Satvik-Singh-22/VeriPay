@@ -10,11 +10,35 @@
           "REJECTED"
         ],
         "reason_codes": [
-          "VENDOR_BLOCKED"
+          "VENDOR_BLOCKED",
+          "PO_NOT_FOUND"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "BLOCKED COMPONENTS LTD",
+        "vendor_tax_id": "07CCCCC2222C3Z8",
+        "invoice_number": "INV-BLK-1",
+        "invoice_date": "2026-11-15",
+        "po_number": null,
+        "currency": "INR",
+        "subtotal": "30000.00",
+        "tax_total": "5400.00",
+        "grand_total": "35400.00",
+        "line_items": [
+          {
+            "description": "Component",
+            "quantity": "10",
+            "unit": "NOS",
+            "unit_price": "3000.00",
+            "tax_rate": "18",
+            "tax_amount": "5400.00",
+            "line_total": "35400.00"
+          }
         ]
       }
     }
   ],
   "notes": null,
-  "stub": true
+  "stub": false
 }

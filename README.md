@@ -91,10 +91,24 @@ Both import the neutral `contracts` package. The `decide()` function is a pure f
 
 ---
 
+## Security
+
+- Uploads, the invoice list, audit trails and reprocessing require authentication. JSON clients
+  send `Authorization: Bearer <token>`; the browser UI uses an HMAC-SHA256 signed, expiring,
+  `HttpOnly` session cookie. Set `SECRET_KEY` in production and tune `SESSION_TTL_SECONDS`.
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN` and
+  `Referrer-Policy: no-referrer`.
+- Logs are scrubbed of invoice content before they reach a handler. Application logs carry ids,
+  stages, actors, results and reason codes only.
+- Encrypted local storage is optional. Set `STORAGE_ENCRYPTION_KEY` to a Fernet key and install
+  the `cryptography` package to encrypt PDFs at rest; without it, files are stored `0600`.
+
 ## Data retention
 
-Invoice PDFs and audit logs are retained according to the company's data retention policy
-(default: 7 years). Configure `RETENTION_DAYS` in `.env`.
+The data-retention window defaults to 7 years (`RETENTION_DAYS=2555`) and covers original and
+rejected PDFs under `var/`, `audit_events`, `decision_runs`, `validation_results`, `review_actions`
+and the policy versions used to make past decisions. Operators are responsible for scheduling
+deletion at the end of the window; the application never deletes audit history implicitly.
 
 ---
 

@@ -1,0 +1,35 @@
+{
+  "fixture_id": "degraded_scan",
+  "corpus_row": 14,
+  "description": "Low-resolution scan where most values stay null.",
+  "documents": [
+    {
+      "document": "degraded_scan.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "FIELD_MISSING",
+          "FIELD_LOW_CONFIDENCE",
+          "PO_NOT_FOUND",
+          "VENDOR_UNKNOWN"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": null,
+        "vendor_tax_id": null,
+        "invoice_number": null,
+        "invoice_date": null,
+        "po_number": null,
+        "currency": null,
+        "subtotal": "60",
+        "tax_total": null,
+        "grand_total": null,
+        "line_items": []
+      }
+    }
+  ],
+  "stub": false
+}

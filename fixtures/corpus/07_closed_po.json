@@ -1,0 +1,42 @@
+{
+  "fixture_id": "closed_po",
+  "corpus_row": 7,
+  "description": "Exact PO match on a closed purchase order.",
+  "documents": [
+    {
+      "document": "closed_po.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "PO_NOT_OPEN"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-CLOSED-1",
+        "invoice_date": "2026-11-15",
+        "po_number": "PO-CLOSED",
+        "currency": "INR",
+        "subtotal": "15000.00",
+        "tax_total": "0.00",
+        "grand_total": "15000.00",
+        "line_items": [
+          {
+            "description": "Monitor",
+            "quantity": "5",
+            "unit": "NOS",
+            "unit_price": "3000.00",
+            "tax_rate": "0",
+            "tax_amount": "0.00",
+            "line_total": "15000.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}

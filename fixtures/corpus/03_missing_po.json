@@ -1,0 +1,42 @@
+{
+  "fixture_id": "missing_po",
+  "corpus_row": 3,
+  "description": "No PO is cited and none can be inferred.",
+  "documents": [
+    {
+      "document": "missing_po.pdf",
+      "expected": {
+        "decisions": [
+          "NEEDS_REVIEW"
+        ],
+        "reason_codes": [
+          "PO_NOT_FOUND"
+        ]
+      },
+      "expected_canonical": {
+        "document_type": "invoice",
+        "vendor_name": "ABC SUPPLIES PVT LTD",
+        "vendor_tax_id": "27AAAAA0000A1Z2",
+        "invoice_number": "INV-NOPO-1",
+        "invoice_date": "2026-11-15",
+        "po_number": null,
+        "currency": "INR",
+        "subtotal": "50000.00",
+        "tax_total": "9000.00",
+        "grand_total": "59000.00",
+        "line_items": [
+          {
+            "description": "Office Chairs",
+            "quantity": "10",
+            "unit": "NOS",
+            "unit_price": "5000.00",
+            "tax_rate": "18",
+            "tax_amount": "9000.00",
+            "line_total": "59000.00"
+          }
+        ]
+      }
+    }
+  ],
+  "stub": false
+}
