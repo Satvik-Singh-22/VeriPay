@@ -1,4 +1,4 @@
-"""PO candidate search and scoring (T2.2)."""
+"""PO candidate search, scoring and human selection (T2.2, T3.3)."""
 
 from __future__ import annotations
 
@@ -95,6 +95,101 @@ def _score_po(
     return float(score), breakdown
 
 
+async def _po_lines(session: AsyncSession, po_number: str) -> list[POLine]:
+    stmt = select(POLine).where(POLine.po_number == po_number)
+    return list((await session.execute(stmt)).scalars().all())
+
+
+def _line_dicts(lines: list[POLine]) -> list[dict[str, Any]]:
+    return [
+        {
+            "sku": pl.sku,
+            "description": pl.description,
+            "ordered_qty": float(pl.ordered_qty),
+            "unit_price": float(pl.unit_price),
+            "tax_rate": float(pl.tax_rate),
+        }
+        for pl in lines
+    ]
+
+
+async def _scored_candidates(
+    session: AsyncSession,
+    invoice: CanonicalInvoice,
+    vendor_id: str | None,
+    policy: Policy,
+) -> list[POCandidate]:
+    """Score the vendor's open POs; the exact match is added by the caller."""
+    if vendor_id is None:
+        return []
+    stmt = select(PurchaseOrder).where(
+        PurchaseOrder.vendor_id == vendor_id,
+        PurchaseOrder.status == "open",
+    )
+    scored: list[POCandidate] = []
+    for po in (await session.execute(stmt)).scalars().all():
+        lines = await _po_lines(session, po.po_number)
+        score, breakdown = _score_po(invoice, po, lines, policy.po_matching.weights)
+        scored.append(POCandidate(po_number=po.po_number, score=score, breakdown=breakdown))
+    scored.sort(key=lambda candidate: candidate.score, reverse=True)
+    return scored
+
+
+async def _human_selection(
+    session: AsyncSession, invoice_id: str | None, extraction_id: str | None
+) -> str | None:
+    """Return the PO a human selected for this extraction version, if any."""
+    if not invoice_id or not extraction_id:
+        return None
+    stmt = (
+        select(POCandidateRow.po_number)
+        .where(
+            POCandidateRow.invoice_id == invoice_id,
+            POCandidateRow.extraction_id == extraction_id,
+            POCandidateRow.selection_basis == "human",
+            POCandidateRow.selected.is_(True),
+        )
+        .limit(1)
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def _apply_selection(
+    session: AsyncSession,
+    evidence: POEvidence,
+    candidates: list[POCandidate],
+    po_number: str,
+    basis: str,
+) -> None:
+    """Mark one candidate as selected and copy the PO header/lines into evidence."""
+    po = await session.get(PurchaseOrder, po_number)
+    if po is None:
+        return
+    selected = next((c for c in candidates if c.po_number == po_number), None)
+    if selected is None:
+        selected = POCandidate(
+            po_number=po_number,
+            score=1.0,
+            breakdown={basis: 1.0},
+        )
+        candidates.insert(0, selected)
+    for candidate in candidates:
+        candidate.selected = False
+    selected.selected = True
+    selected.selection_basis = basis
+    selected.rank = 1
+    for index, candidate in enumerate(candidates, start=1):
+        candidate.rank = index
+
+    evidence.selected_po = po_number
+    evidence.selection_basis = basis
+    evidence.po_status = po.status
+    evidence.po_currency = po.currency
+    evidence.po_total_value = po.total_value
+    evidence.po_tax_basis = po.tax_basis
+    evidence.po_lines = _line_dicts(await _po_lines(session, po_number))
+
+
 async def gather_po_candidates(
     session: AsyncSession,
     invoice: CanonicalInvoice,
@@ -105,125 +200,55 @@ async def gather_po_candidates(
     extraction_id: str | None = None,
 ) -> POEvidence:
     evidence = POEvidence(po_number_on_invoice=invoice.po_number)
+    candidates: list[POCandidate] = []
 
-    # Exact match first.
+    exact_po: PurchaseOrder | None = None
     if invoice.po_number:
-        po = await session.get(PurchaseOrder, invoice.po_number)
-        if po is not None:
+        exact_po = await session.get(PurchaseOrder, invoice.po_number)
+        if exact_po is not None:
+            candidates.append(
+                POCandidate(
+                    po_number=exact_po.po_number,
+                    score=1.0,
+                    breakdown={"exact": 1.0},
+                    rank=1,
+                )
+            )
             evidence.exact_match = True
-            evidence.selected_po = po.po_number
-            evidence.selection_basis = "exact"
-            evidence.po_status = po.status
-            evidence.po_currency = po.currency
-            evidence.po_total_value = po.total_value
-            evidence.po_tax_basis = po.tax_basis
-            lstmt = select(POLine).where(POLine.po_number == po.po_number)
-            lines = list((await session.execute(lstmt)).scalars().all())
-            evidence.po_lines = [
-                {
-                    "sku": pl.sku,
-                    "description": pl.description,
-                    "ordered_qty": float(pl.ordered_qty),
-                    "unit_price": float(pl.unit_price),
-                    "tax_rate": float(pl.tax_rate),
-                }
-                for pl in lines
-            ]
-            if vendor_id is not None and po.vendor_id != vendor_id:
-                evidence.vendor_mismatch = True
-            cand = POCandidate(
-                po_number=po.po_number,
-                score=1.0,
-                breakdown={"exact": 1.0},
-                rank=1,
-                selected=True,
-                selection_basis="exact",
-            )
-            evidence.candidates = [cand]
-            await _persist(session, invoice_id, extraction_id, evidence.candidates)
-            return evidence
 
-    if vendor_id is None:
-        await _persist(session, invoice_id, extraction_id, [])
-        return evidence
+    known = {candidate.po_number for candidate in candidates}
+    for candidate in await _scored_candidates(session, invoice, vendor_id, policy):
+        if candidate.po_number not in known:
+            candidates.append(candidate)
+            known.add(candidate.po_number)
+    candidates.sort(key=lambda candidate: candidate.score, reverse=True)
 
-    # Vendor's open POs.
-    stmt = select(PurchaseOrder).where(PurchaseOrder.vendor_id == vendor_id)
-    pos = list((await session.execute(stmt)).scalars().all())
-    open_pos = [p for p in pos if p.status == "open"]
-    # If no open, still consider all? Spec says open POs. Use open only.
-    candidates_list: list[tuple[PurchaseOrder, float, dict[str, float]]] = []
-    for po in open_pos:
-        lstmt = select(POLine).where(POLine.po_number == po.po_number)
-        lines = list((await session.execute(lstmt)).scalars().all())
-        score, breakdown = _score_po(invoice, po, lines, policy.po_matching.weights)
-        candidates_list.append((po, score, breakdown))
+    human_po = await _human_selection(session, invoice_id, extraction_id)
+    if human_po is not None and await session.get(PurchaseOrder, human_po) is None:
+        human_po = None
 
-    candidates_list.sort(key=lambda x: x[1], reverse=True)
-
-    po_candidates: list[POCandidate] = []
-    for idx, (po, score, breakdown) in enumerate(candidates_list, start=1):
-        po_candidates.append(
-            POCandidate(
-                po_number=po.po_number,
-                score=score,
-                breakdown=breakdown,
-                rank=idx,
-                selected=False,
-                selection_basis=None,
-            )
-        )
-
-    # Auto-selection rule.
-    if po_candidates:
-        top = po_candidates[0]
+    if human_po is not None:
+        # A human choice always wins; the decision engine still re-checks it.
+        await _apply_selection(session, evidence, candidates, human_po, "human")
+        evidence.exact_match = invoice.po_number == human_po
+    elif exact_po is not None:
+        await _apply_selection(session, evidence, candidates, exact_po.po_number, "exact")
+    elif candidates:
+        top = candidates[0]
         min_score = policy.po_matching.min_score
         min_lead = policy.po_matching.min_lead_over_second
         if top.score >= min_score:
-            if len(po_candidates) == 1 or (top.score - po_candidates[1].score) >= min_lead:
-                top.selected = True
-                top.selection_basis = "inferred"
-                evidence.selected_po = top.po_number
-                evidence.selection_basis = "inferred"
-                # fill po details from selected
-                selected_po_obj = next(
-                    p for p, _, _ in candidates_list if p.po_number == top.po_number
-                )
-                evidence.po_status = selected_po_obj.status
-                evidence.po_currency = selected_po_obj.currency
-                evidence.po_total_value = selected_po_obj.total_value
-                evidence.po_tax_basis = selected_po_obj.tax_basis
-                lstmt = select(POLine).where(POLine.po_number == selected_po_obj.po_number)
-                lines = list((await session.execute(lstmt)).scalars().all())
-                evidence.po_lines = [
-                    {
-                        "sku": pl.sku,
-                        "description": pl.description,
-                        "ordered_qty": float(pl.ordered_qty),
-                        "unit_price": float(pl.unit_price),
-                        "tax_rate": float(pl.tax_rate),
-                    }
-                    for pl in lines
-                ]
-                if vendor_id is not None and selected_po_obj.vendor_id != vendor_id:
-                    evidence.vendor_mismatch = True
+            if len(candidates) == 1 or (top.score - candidates[1].score) >= min_lead:
+                await _apply_selection(session, evidence, candidates, top.po_number, "inferred")
             else:
                 evidence.ambiguous = True
-        else:
-            # no auto-select
-            pass
+        elif len(candidates) >= 2 and (top.score - candidates[1].score) < min_lead:
+            evidence.ambiguous = True
 
-    if not evidence.selected_po and po_candidates:
-        evidence.ambiguous = evidence.ambiguous or (
-            len(po_candidates) >= 2
-            and (po_candidates[0].score - po_candidates[1].score)
-            < policy.po_matching.min_lead_over_second
-        )
-        # set po details from top candidate optionally
-        pass
-
-    evidence.candidates = po_candidates
-    await _persist(session, invoice_id, extraction_id, po_candidates)
+    for index, candidate in enumerate(candidates, start=1):
+        candidate.rank = index
+    evidence.candidates = candidates
+    await _persist(session, invoice_id, extraction_id, candidates)
     return evidence
 
 
@@ -254,3 +279,6 @@ async def _persist(
         )
         session.add(row)
     await session.flush()
+
+
+__all__ = ["gather_po_candidates"]

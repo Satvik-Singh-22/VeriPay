@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./veripay_dev.db"
     storage_dir: str = "./var"
     tessdata_dir: str = "./tessdata"
+    # Demo token store: comma-separated ``user_id:role:token`` entries.
+    # T4.3 replaces this with a real user/session store.
+    auth_tokens: str = (
+        "reviewer:reviewer:reviewer-token,"
+        "approver:approver:approver-token,"
+        "approver2:approver:approver2-token"
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

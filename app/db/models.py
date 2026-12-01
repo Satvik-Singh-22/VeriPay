@@ -281,6 +281,9 @@ class DecisionRun(Base):
     policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
     decision: Mapped[str] = mapped_column(String, nullable=False)
     explanation_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Exact evidence snapshot used for this run, so review can show the vendor,
+    # duplicate and balance facts without re-deriving them.
+    evidence_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )

@@ -4,27 +4,21 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import PolicyDep, SessionDep, policy_dependency
+from app.api.review import router as review_router
+from app.api.ui import router as ui_router
 from app.db.repositories import AuditRepository, InvoiceRepository
-from app.db.session import get_session
 from app.pipeline.intake import IntakeError, receive_invoice
-from app.policy.loader import get_active_policy
-from app.policy.schema import Policy
 
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
+__all__ = ["app", "policy_dependency"]
 
-
-def policy_dependency() -> Policy:
-    """FastAPI dependency returning the active policy (overridable in tests)."""
-    return get_active_policy()
-
-
-PolicyDep = Annotated[Policy, Depends(policy_dependency)]
 
 app = FastAPI(title="VeriPay Invoice Processing")
+app.include_router(review_router)
+app.include_router(ui_router)
 
 
 class UploadResponse(BaseModel):

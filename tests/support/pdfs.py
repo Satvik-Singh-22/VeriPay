@@ -39,10 +39,25 @@ def _insert_line(page: pymupdf.Page, x: float, y: float, text: str, size: float)
     page.insert_text((x, y), text, fontname="helv", fontsize=size)
 
 
+DEFAULT_TABLE_ROWS: tuple[tuple[str, ...], ...] = (
+    ("Widget", "10", "NOS", "100.00", "18%", "180.00", "1180.00"),
+)
+
+DEFAULT_TOTALS: tuple[str, ...] = (
+    "Subtotal: 1,000.00",
+    "CGST @ 9% 90.00",
+    "SGST @ 9% 90.00",
+    "Total Tax: 180.00",
+    "Grand Total: 1,180.00",
+)
+
+
 def text_pdf(
     lines: Iterable[str] = STANDARD_INVOICE_LINES,
     *,
     with_table: bool = True,
+    table_rows: Iterable[tuple[str, ...]] = DEFAULT_TABLE_ROWS,
+    totals: Iterable[str] = DEFAULT_TOTALS,
 ) -> bytes:
     """Build a native-text invoice PDF with a simple aligned line-item table."""
     document = pymupdf.open()
@@ -57,17 +72,12 @@ def text_pdf(
         for x, header in zip(TABLE_COLUMNS, TABLE_HEADERS):
             _insert_line(page, x, y, header, 9.0)
         y += 16.0
-        cells = ("Widget", "10", "NOS", "100.00", "18%", "180.00", "1180.00")
-        for x, cell in zip(TABLE_COLUMNS, cells):
-            _insert_line(page, x, y, cell, 9.0)
-        y += 20.0
-        for line in (
-            "Subtotal: 1,000.00",
-            "CGST @ 9% 90.00",
-            "SGST @ 9% 90.00",
-            "Total Tax: 180.00",
-            "Grand Total: 1,180.00",
-        ):
+        for cells in table_rows:
+            for x, cell in zip(TABLE_COLUMNS, cells):
+                _insert_line(page, x, y, cell, 9.0)
+            y += 16.0
+        y += 4.0
+        for line in totals:
             _insert_line(page, 380.0, y, line, 10.0)
             y += 16.0
 
@@ -96,6 +106,11 @@ def page_image_pdf(source: bytes, *, dpi: int = 200) -> bytes:
 def scanned_pdf(*, dpi: int = 200) -> bytes:
     """A single-page image-only scan of the standard invoice."""
     return page_image_pdf(text_pdf(), dpi=dpi)
+
+
+def scanned_pdf_of(source: bytes, *, dpi: int = 200) -> bytes:
+    """Rasterise an existing PDF into an image-only scan."""
+    return page_image_pdf(source, dpi=dpi)
 
 
 def degraded_scan() -> bytes:

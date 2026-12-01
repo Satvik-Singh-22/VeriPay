@@ -24,15 +24,20 @@ _DATE_TOKEN = (
     r"|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}"
 )
 
+# An optional alphabetic prefix may be separated from the numeric part by a
+# single space, so ``INV 1042`` and ``INV-1042`` are both captured. The value
+# must contain a digit and end with an alphanumeric character.
+_DOC_NUMBER = r"(?:[A-Z]{2,}[ \-]?)?[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*"
+
 _INVOICE_NUMBER_RE = re.compile(
     r"(?i)\b(?:tax\s+)?(?:invoice|inv)\.?\s*(?:no|number|num|#)\.?\s*[:\-]?\s*"
-    r"(?P<value>[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*)"
+    rf"(?P<value>{_DOC_NUMBER})"
 )
 _INVOICE_DATE_RE = re.compile(r"(?i)\binvoice\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")")
 _DUE_DATE_RE = re.compile(r"(?i)\bdue\s+date\s*[:\-]?\s*(?P<value>" + _DATE_TOKEN + r")")
 _PO_RE = re.compile(
     r"(?i)\b(?:p\.?\s*o\.?|purchase\s+order)\.?\s*(?:no|number|num|#)?\.?\s*[:\-]?\s*"
-    r"(?P<value>[A-Z0-9][A-Z0-9/\-]*\d[A-Z0-9/\-]*)"
+    rf"(?P<value>{_DOC_NUMBER})"
 )
 _CURRENCY_RE = re.compile(
     r"(?i)\bcurrency\s*[:\-]?\s*(?P<value>[A-Z]{3}|₹|Rs\.?|\$|USD|INR|€|EUR|£|GBP)"

@@ -129,6 +129,31 @@ async def reserve(
         return reservation
 
 
+async def convert_for_invoice(
+    session: AsyncSession,
+    invoice_id: str,
+    state: str,
+    now: datetime | None = None,
+) -> int:
+    """Move an invoice's live reservations to *state* (for example provisional to active)."""
+    if now is None:
+        now = datetime.now(timezone.utc)
+    stmt = select(POReservation).where(
+        POReservation.invoice_id == invoice_id,
+        POReservation.state.in_(["active", "provisional"]),
+    )
+    rows = list((await session.execute(stmt)).scalars().all())
+    for reservation in rows:
+        reservation.state = state
+        if state == "active":
+            reservation.expires_at = None
+        if state == "released":
+            reservation.released_at = now
+        session.add(reservation)
+    await session.flush()
+    return len(rows)
+
+
 async def release_for_invoice(
     session: AsyncSession, invoice_id: str, reason: str | None = None, now: datetime | None = None
 ) -> int:

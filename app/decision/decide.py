@@ -43,6 +43,39 @@ def _finding(
     )
 
 
+def _map_invoice_lines(
+    invoice: CanonicalInvoice, po_lines: list[dict[str, Any]]
+) -> list[dict[str, Any] | None]:
+    """Map each invoice line to at most one PO line.
+
+    Matching order is SKU, then description similarity, then positional mapping
+    only when both sides have the same number of lines. A line that cannot be
+    mapped stays ``None`` so callers can flag it instead of silently dropping it.
+    """
+    mapping: list[dict[str, Any] | None] = []
+    invoice_lines = invoice.line_items or []
+    for index, li in enumerate(invoice_lines):
+        best: dict[str, Any] | None = None
+        if li.sku:
+            for pl in po_lines:
+                if pl.get("sku") and str(pl["sku"]).strip().lower() == str(li.sku).strip().lower():
+                    best = pl
+                    break
+        if best is None and li.description:
+            best_score = 0.0
+            for pl in po_lines:
+                desc = pl.get("description") or ""
+                sim = SequenceMatcher(None, (li.description or "").lower(), desc.lower()).ratio()
+                if sim > best_score and sim >= 0.5:
+                    best_score = sim
+                    best = pl
+        if best is None and po_lines and len(invoice_lines) == len(po_lines):
+            if index < len(po_lines):
+                best = po_lines[index]
+        mapping.append(best)
+    return mapping
+
+
 def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> DecisionResult:
     findings: list[Finding] = []
 
@@ -292,7 +325,7 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
                 )
             )
 
-    if invoice.po_number and len([invoice.po_number]) > 1:
+    if pev.multiple_referenced:
         findings.append(
             _finding(
                 "PO_SINGLE",
@@ -370,19 +403,38 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
     # PO exhausted / remaining
     if pev.selected_po:
         remaining = pev.remaining_amount
-        if (
-            remaining is not None
-            and invoice.grand_total is not None
-            and invoice.grand_total > remaining
-        ):
+        over_balance = False
+        if remaining is not None and invoice.grand_total is not None:
+            excess = invoice.grand_total - remaining
+            if excess > 0:
+                # The same auto-approve tolerance that governs invoice-vs-expected
+                # also governs a small over-balance, so a rounding difference
+                # cannot contradict an otherwise passing variance check.
+                tol_abs = policy.tolerances.invoice_total_vs_expected.auto_approve_abs
+                tol_pct = policy.tolerances.invoice_total_vs_expected.auto_approve_pct
+                within_abs = excess <= tol_abs
+                within_pct = (
+                    remaining > 0 and (excess / remaining * 100) <= tol_pct
+                )
+                over_balance = not (within_abs and within_pct)
+        if over_balance:
+            # A zero balance means the PO is fully invoiced; any positive but
+            # insufficient balance is a plain over-balance variance.
+            reason = "PO_EXHAUSTED" if remaining is not None and remaining <= 0 else (
+                "AMOUNT_EXCEEDS_REMAINING"
+            )
             findings.append(
                 _finding(
                     "PO_BALANCE",
                     "failed",
-                    "AMOUNT_EXCEEDS_REMAINING",
-                    _severity(policy, "AMOUNT_EXCEEDS_REMAINING"),
+                    reason,
+                    _severity(policy, reason),
                     {"remaining": str(remaining)},
-                    "Exceeds remaining balance",
+                    (
+                        "PO fully invoiced"
+                        if reason == "PO_EXHAUSTED"
+                        else "Exceeds remaining balance"
+                    ),
                 )
             )
         else:
@@ -518,10 +570,16 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
     if invoice.line_items:
         for idx, li in enumerate(invoice.line_items):
             if li.quantity is not None and li.unit_price is not None and li.line_total is not None:
-                calc = li.quantity * li.unit_price
-                if abs(calc - li.line_total) > policy.tolerances.line_arithmetic_abs:
+                net = li.quantity * li.unit_price - (li.discount or Decimal(0))
+                candidates = [net]
+                if li.tax_amount is not None:
+                    candidates.append(net + li.tax_amount)
+                line_total = li.line_total
+                difference = min(abs(line_total - candidate) for candidate in candidates)
+                if difference > policy.tolerances.line_arithmetic_abs:
+                    expected = min(candidates, key=lambda c: abs(line_total - c))
                     line_issues.append(
-                        {"line": idx, "expected": str(calc), "actual": str(li.line_total)}
+                        {"line": idx, "expected": str(expected), "actual": str(li.line_total)}
                     )
         # subtotal
         calc_sub = sum(
@@ -570,34 +628,13 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
         findings.append(_finding("ARITHMETIC", "passed", None, None, {}, "Arithmetic OK"))
 
     # FINANCIAL VARIANCE vs expected (PO price * qty + tax)
+    line_mapping: list[dict[str, Any] | None] = []
     if pev.selected_po:
         po_lines = pev.po_lines or []
+        line_mapping = _map_invoice_lines(invoice, po_lines)
         expected_sub = Decimal(0)
         mapped = False
-        for li in invoice.line_items or []:
-            best = None
-            if li.sku:
-                for pl in po_lines:
-                    if (
-                        pl.get("sku")
-                        and str(pl["sku"]).strip().lower() == str(li.sku).strip().lower()
-                    ):
-                        best = pl
-                        break
-            if best is None and li.description:
-                best_score = 0.0
-                for pl in po_lines:
-                    desc = pl.get("description") or ""
-                    sim = SequenceMatcher(
-                        None, (li.description or "").lower(), desc.lower()
-                    ).ratio()
-                    if sim > best_score and sim >= 0.5:
-                        best_score = sim
-                        best = pl
-            if best is None and po_lines and len(invoice.line_items or []) == len(po_lines):
-                idx = (invoice.line_items or []).index(li)
-                if idx < len(po_lines):
-                    best = po_lines[idx]
+        for li, best in zip(invoice.line_items or [], line_mapping, strict=False):
             if best is not None:
                 qty = li.quantity if li.quantity is not None else Decimal(0)
                 price = Decimal(str(best.get("unit_price", 0)))
@@ -641,8 +678,9 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
                     _finding("AMOUNT_VARIANCE", "passed", None, None, inputs, "Within tolerance")
                 )
             else:
-                # high severity if >5%
-                if var_pct > 5:
+                # high severity threshold is policy-driven, not hardcoded
+                high_pct = policy.tolerances.invoice_total_vs_expected.high_severity_pct
+                if var_pct > high_pct:
                     findings.append(
                         _finding(
                             "AMOUNT_VARIANCE",
@@ -667,8 +705,48 @@ def decide(invoice: CanonicalInvoice, evidence: Evidence, policy: Policy) -> Dec
     else:
         findings.append(_finding("AMOUNT_VARIANCE", "skipped", None, None, {}, "No PO"))
 
-    # LINE_UNMATCHED: skip detection (passed)
-    findings.append(_finding("LINE_MATCHING", "passed", None, None, {}, "Lines OK"))
+    # LINE_UNMATCHED: every invoice line must map to a PO line when a PO is selected.
+    if not pev.selected_po:
+        findings.append(_finding("LINE_MATCHING", "skipped", None, None, {}, "No PO selected"))
+    elif not (pev.po_lines or []):
+        findings.append(
+            _finding(
+                "LINE_MATCHING",
+                "passed",
+                None,
+                None,
+                {"basis": "aggregate_total"},
+                "Aggregate total comparison only",
+            )
+        )
+    elif not (invoice.line_items or []):
+        findings.append(
+            _finding(
+                "LINE_MATCHING",
+                "passed",
+                None,
+                None,
+                {"basis": "aggregate_total"},
+                "No invoice lines; aggregate total comparison",
+            )
+        )
+    else:
+        unmatched = [index for index, match in enumerate(line_mapping) if match is None]
+        if unmatched:
+            findings.append(
+                _finding(
+                    "LINE_MATCHING",
+                    "failed",
+                    "LINE_UNMATCHED",
+                    _severity(policy, "LINE_UNMATCHED"),
+                    {"unmatched_line_indexes": unmatched},
+                    "Unmatched invoice lines",
+                )
+            )
+        else:
+            findings.append(
+                _finding("LINE_MATCHING", "passed", None, None, {}, "All lines matched")
+            )
 
     # Determine decision
     failed = [f for f in findings if f.status == "failed"]

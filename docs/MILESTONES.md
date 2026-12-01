@@ -71,7 +71,7 @@ docs/             spec, milestones, assumptions
 | M0 Foundations | Done | 2026-11-28 | 2026-11-29 |
 | M1 Ingestion and extraction | Done | 2026-11-30 | 2026-11-30 |
 | M2 Evidence and decision engine | Done | 2026-12-01 | 2026-12-01 |
-| M3 Review workflow | Not started | | |
+| M3 Review workflow | Done | 2026-12-01 | 2026-12-01 |
 | M4 Dashboard, hardening, metrics | Not started | | |
 | M5 Extensions (optional) | Not started | | |
 
@@ -217,7 +217,7 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - Implement `decide(invoice, evidence, policy) -> DecisionResult` with one rule function per rule id. Evaluate all rules; most severe outcome wins. Financial rules recompute the expected total from PO price, invoiced quantity and tax; support tax-inclusive vs exclusive; apply absolute AND percentage tolerances.
 - **Acceptance:**
   - [x] Same inputs and policy version always produce an identical result.
-  - [ ] `app/decision` imports nothing from `app/db`, `app/extraction`, `app/ocr`, `app/api` (import-linter passes).
+  - [x] `app/decision` imports nothing from `app/db`, `app/extraction`, `app/ocr`, `app/api` (import-linter passes).
   - [x] Edge case 4: invoice 11,802 vs expected 11,800 returns APPROVED with variance 2 recorded.
 - [x] Done. Status: 2026-12-01 — `app/decision/decide.py`; 4 tests pass.
 
@@ -232,10 +232,15 @@ Goal: deterministic decisions with full findings and explanations, including spl
 - **Acceptance:** all four edge-case fixtures produce the expected decisions end to end; reprocessing creates a new decision run without altering earlier ones.
 - [x] Done. Status: 2026-12-01 — `app/pipeline/stages.py` extended with evidence_gathered/decided; 204 tests pass.
 ### M2 Exit gate
-- [ ] All reason codes covered by unit tests
-- [ ] Edge cases 1 to 4 produce expected decisions from fixtures
-- [ ] Concurrency test passes repeatedly (run 20 times)
-- [ ] Import-linter confirms layer separation. Gate result: 
+- [x] All reason codes covered by unit tests
+- [x] Edge cases 1 to 4 produce expected decisions from fixtures
+- [x] Concurrency test passes repeatedly (run 20 times)
+- [x] Import-linter confirms layer separation. Gate result: PASS — 2026-12-01.
+  `tests/decision/test_reason_codes.py` exercises all 29 Spec s5 codes (29 passed);
+  `tests/fixtures/test_edge_cases.py` runs generated PDFs against `fixtures/reference` (5 passed:
+  clean text APPROVED, edge 1 NEEDS_REVIEW with null fields, edge 2 60k/40k APPROVED then
+  PO_EXHAUSTED, edge 3 rescan flagged duplicate, edge 4 11,802 APPROVED); concurrency test passed
+  20/20; `lint-imports` reports 3 contracts kept; full suite 238 passed.
 
 ---
 
@@ -247,30 +252,32 @@ Goal: a human can resolve uncertain invoices, and every action is audited and pa
 - Depends on: M2. Spec: s10.
 - `GET /invoices/{id}` returns full result: fields with confidence, lines, vendor result, PO candidates, financial analysis, duplicate analysis, validation summary, decision, explanation. `GET /invoices/{id}/file` serves the original PDF.
 - **Acceptance:** response contains every required section; low-confidence fields are flagged; access requires authentication.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `app/api/review.py` + `app/review/payload.py`; 4 tests pass.
 
 ### T3.2 Corrections and re-run
 - Depends on: T3.1. Spec: hard rule 8.
 - `POST /invoices/{id}/corrections` creates a new extraction version (`source=human_correction`), re-runs normalisation, evidence and decision, and records before and after in `review_actions` and `audit_events`. A reason is mandatory.
 - **Acceptance:** original machine extraction remains unchanged and retrievable; a correction that creates a duplicate or breaks a rule is still caught by the engine.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `app/review/corrections.py`; 3 tests pass.
 
 ### T3.3 PO selection and resolution
 - Depends on: T3.2. Spec: s10.
 - `select-po` and `resolution` (approve, reject, request information) with mandatory reasons. Roles `reviewer` and `approver`; a configurable amount threshold requires a second approver; no self-approval of one's own corrections. Overrides never bypass hard rejections such as `VENDOR_BLOCKED` without an explicit approver override that is audited.
 - **Acceptance:** permission tests for each role and the threshold; approving releases or converts the provisional reservation; rejecting releases it.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `app/review/po_selection.py`, `app/review/resolution.py`; 7 tests pass.
 
 ### T3.4 Reviewer screen
 - Depends on: T3.1. Spec: s10.
 - UI: PDF beside extracted fields, low-confidence highlighting, PO candidates with score breakdowns, line-item and amount comparison tables, failed rules, correction form, resolution form.
 - **Acceptance:** a reviewer can resolve edge case 1 (scanned invoice) and edge case 3 (duplicate) end to end using only the UI.
-- [ ] Done. Status: 
+- [x] Done. Status: 2026-12-01 — `app/api/ui.py` + `app/api/templates/*.html`; 2 tests pass.
 
 ### M3 Exit gate
-- [ ] Edge cases 1 and 3 resolvable end to end
-- [ ] Every human action present in `review_actions` and `audit_events`
-- [ ] Permission and threshold tests pass. Gate result: 
+- [x] Edge cases 1 and 3 resolvable end to end
+- [x] Every human action present in `review_actions` and `audit_events`
+- [x] Permission and threshold tests pass. Gate result: PASS — 2026-12-01.
+  Full suite 255 passed; `pytest`, `ruff check .`, `mypy app`, `lint-imports` and the Alembic
+  round-trip (0001 -> 0003 -> base -> head) all green.
 
 ---
 

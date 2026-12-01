@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Review queue — VeriPay{% endblock %}
+{% block body %}
+<header style="padding: 18px 24px; border-bottom: 1px solid var(--rule); display:flex; justify-content:space-between; align-items:baseline;">
+  <h1 class="serif" style="margin:0; font-size:24px;">Review queue</h1>
+  <div>
+    <span class="muted">{{ principal.user_id }} ({{ principal.role }})</span>
+    <form method="post" action="/logout" style="display:inline; margin-left:12px;">
+      <button class="btn secondary" type="submit">Sign out</button>
+    </form>
+  </div>
+</header>
+<main style="padding: 24px;">
+  <table class="queue-table">
+    <thead><tr><th>Invoice</th><th>Status</th><th>Decision</th><th>Received</th><th></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td class="mono">{{ row.invoice_id[:8] }}…</td>
+        <td>{{ row.status }}</td>
+        <td class="mono">{{ row.decision }}</td>
+        <td class="muted">{{ row.received_at }}</td>
+        <td><a href="/review/{{ row.invoice_id }}">Open</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No invoices awaiting review.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</main>
+{% endblock %}

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 
 @dataclass
@@ -79,13 +79,29 @@ class Evidence:
     file_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "vendor": self.vendor.__dict__,
-            "po": {
-                **{k: v for k, v in self.po.__dict__.items() if k != "candidates"},
-                "candidates": [c.__dict__ for c in self.po.candidates],
-            },
-            "duplicates": {"hits": [h.__dict__ for h in self.duplicates.hits]},
-            "invoice_date": self.invoice_date.isoformat() if self.invoice_date else None,
-            "file_sha256": self.file_sha256,
-        }
+        def _jsonable(value: Any) -> Any:
+            if isinstance(value, Decimal):
+                return str(value)
+            if isinstance(value, date):
+                return value.isoformat()
+            if isinstance(value, dict):
+                return {key: _jsonable(item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [_jsonable(item) for item in value]
+            return value
+
+        return cast(
+            dict[str, Any],
+            _jsonable(
+                {
+                "vendor": self.vendor.__dict__,
+                "po": {
+                    **{k: v for k, v in self.po.__dict__.items() if k != "candidates"},
+                    "candidates": [c.__dict__ for c in self.po.candidates],
+                },
+                "duplicates": {"hits": [h.__dict__ for h in self.duplicates.hits]},
+                "invoice_date": self.invoice_date.isoformat() if self.invoice_date else None,
+                    "file_sha256": self.file_sha256,
+                }
+            ),
+        )

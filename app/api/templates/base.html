@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}VeriPay Review{% endblock %}</title>
+  <style>
+    :root {
+      --paper: #E7EAE4;
+      --panel: #F7F8F4;
+      --rule: #C3C8BE;
+      --ink: #1B1D1C;
+      --muted: #5A605C;
+      --oxide: #B23A2E;
+      --green: #2F6B57;
+      --ochre: #8A6200;
+      --indigo: #2B3A67;
+      --focus: #2B3A67;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Aptos", "Calibri", "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .serif { font-family: "Iowan Old Style", "Palatino Linotype", "Palatino", "Georgia", serif; }
+    .mono { font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace; font-variant-numeric: tabular-nums; }
+    a { color: var(--indigo); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .ruler { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+    .section { padding: 18px 0; border-top: 1px solid var(--rule); }
+    .section:first-of-type { border-top: 0; }
+    .label { font-size: 11px; letter-spacing: 0.06em; color: var(--muted); text-transform: none; }
+    .btn {
+      display: inline-block;
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--panel);
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 0;
+    }
+    .btn.secondary { background: var(--panel); color: var(--ink); }
+    .btn.danger { background: var(--oxide); border-color: var(--oxide); }
+    .btn.ghost { background: transparent; color: var(--ink); }
+    .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    input, textarea, select {
+      font: inherit;
+      border: 1px solid var(--rule);
+      background: var(--panel);
+      padding: 8px 10px;
+      border-radius: 0;
+      width: 100%;
+    }
+    input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--focus); outline-offset: 1px;
+    }
+    .field-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px dotted var(--rule); }
+    .flag-low { color: var(--oxide); font-weight: 600; }
+    .flag-review { color: var(--ochre); font-weight: 600; }
+    .flag-accepted { color: var(--green); }
+    .flag-missing { color: var(--muted); }
+    .ribbon { padding: 16px 20px; background: var(--ink); color: var(--panel); }
+    .ribbon .decision { font-family: "Iowan Old Style", "Palatino Linotype", "Palatino", "Georgia", serif; font-size: 26px; letter-spacing: 0.02em; }
+    .decision-APPROVED { color: #A8D3B8; }
+    .decision-NEEDS_REVIEW { color: #E8C97A; }
+    .decision-REJECTED { color: #F0A39A; }
+    .two-col { display: grid; grid-template-columns: 55% 45%; gap: 0; height: 100vh; }
+    .pane { padding: 20px; overflow: auto; }
+    .pane.pdf { background: #D9DCD6; }
+    .pane.case { background: var(--panel); border-left: 1px solid var(--rule); }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; height: auto; } .pane.pdf { height: 60vh; } }
+    .queue-table { width: 100%; border-collapse: collapse; }
+    .queue-table th, .queue-table td { padding: 10px 8px; border-bottom: 1px solid var(--rule); text-align: left; }
+    .queue-table th { font-size: 11px; color: var(--muted); font-weight: 400; }
+    .score-bar { display: inline-block; height: 6px; background: var(--indigo); vertical-align: middle; }
+    .recon { width: 100%; border-collapse: collapse; }
+    .recon th, .recon td { padding: 6px 8px; border-bottom: 1px dotted var(--rule); font-size: 13px; }
+    .muted { color: var(--muted); }
+    .error { color: var(--oxide); }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% block body %}{% endblock %}
+</body>
+</html>

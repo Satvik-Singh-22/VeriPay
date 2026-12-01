@@ -127,7 +127,9 @@ async def gather_duplicates(
                 classification = "likely"
             else:
                 classification = "possible"
-        elif amount_same or number_same or date_same:
+        elif amount_same:
+            # A shared date alone is normal for a vendor's invoices and is not
+            # evidence of a duplicate. The amount must also match.
             classification = "possible"
 
         if classification is None:

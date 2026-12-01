@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ payload.invoice.invoice_id[:8] }} — VeriPay{% endblock %}
+{% block body %}
+<div class="two-col">
+  <section class="pane pdf">
+    <p class="label">Original document</p>
+    <iframe src="/invoices/{{ payload.invoice.invoice_id }}/file" style="width:100%; height:calc(100vh - 60px); border:1px solid var(--rule); background:#fff;" title="invoice pdf"></iframe>
+  </section>
+  <section class="pane case">
+    {% if error %}<p class="error" style="padding:12px 20px; border-bottom:1px solid var(--rule);">{{ error }}</p>{% endif %}
+    <div class="ribbon">
+      <div class="decision decision-{{ payload.decision.decision }}">{{ payload.decision.decision }}</div>
+      <div class="muted" style="color:#C3C8BE; margin-top:4px; font-size:12px;">{{ payload.decision.explanation }}</div>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Invoice</h2>
+      <div class="field-row"><span>Invoice ID</span><span class="mono">{{ payload.invoice.invoice_id }}</span><span></span></div>
+      <div class="field-row"><span>Status</span><span>{{ payload.invoice.status }}</span><span></span></div>
+      <div class="field-row"><span>Received</span><span class="muted">{{ payload.invoice.received_at }}</span><span></span></div>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Extracted fields</h2>
+      {% for f in payload.fields %}
+      <div class="field-row">
+        <span>{{ f.path }}</span>
+        <span class="mono">{{ f.value if f.value is not none else '—' }}</span>
+        <span class="mono {% if f.flag == 'low' %}flag-low{% elif f.flag == 'review' %}flag-review{% elif f.flag == 'accepted' %}flag-accepted{% else %}flag-missing{% endif %}">{{ f.confidence if f.confidence is not none else '—' }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Line items</h2>
+      <table class="recon">
+        <thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Unit price</th><th>Line total</th><th>Conf.</th></tr></thead>
+        <tbody>
+        {% for line in payload.lines %}
+          <tr>
+            <td class="mono">{{ line.index }}</td>
+            <td>{{ line.description or '—' }}</td>
+            <td class="mono">{{ line.quantity or '—' }}</td>
+            <td class="mono">{{ line.unit_price or '—' }}</td>
+            <td class="mono">{{ line.line_total or '—' }}</td>
+            <td class="mono {% if line.flag == 'low' %}flag-low{% elif line.flag == 'review' %}flag-review{% elif line.flag == 'accepted' %}flag-accepted{% else %}flag-missing{% endif %}">{{ line.confidence if line.confidence is not none else '—' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Vendor</h2>
+      {% for k, v in payload.vendor.items() %}
+      <div class="field-row"><span>{{ k }}</span><span class="mono">{{ v }}</span><span></span></div>
+      {% endfor %}
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">PO candidates</h2>
+      <table class="recon">
+        <thead><tr><th>Rank</th><th>PO</th><th>Score</th><th>Breakdown</th><th>Basis</th><th>Selected</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for c in payload.po_candidates %}
+          <tr>
+            <td class="mono">{{ c.rank }}</td>
+            <td class="mono">{{ c.po_number }}</td>
+            <td>
+              <span class="mono">{{ '%.2f'|format(c.score) }}</span>
+              <span class="score-bar" style="width: {{ (c.score * 60)|int }}px;"></span>
+            </td>
+            <td class="mono" style="font-size:11px;">{% for k, v in (c.breakdown or {}).items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+            <td>{{ c.selection_basis }}</td>
+            <td>{% if c.selected %}yes{% else %}—{% endif %}</td>
+            <td>{{ c.po_status or '—' }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Financial analysis</h2>
+      {% for k, v in payload.financial.items() %}
+      <div class="field-row"><span>{{ k }}</span><span class="mono">{{ v }}</span><span></span></div>
+      {% endfor %}
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Duplicates</h2>
+      {% if payload.duplicates.hits %}
+        {% for h in payload.duplicates.hits %}
+        <div class="field-row"><span>{{ h.classification }}</span><span class="mono">{{ h.invoice_id }}</span><span>{{ h.matched_fields|join(', ') }}</span></div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No duplicate hits.</p>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Validation</h2>
+      <p class="muted">Passed {{ payload.validation.counts.passed }} · Failed {{ payload.validation.counts.failed }} · Skipped {{ payload.validation.counts.skipped }}</p>
+      {% if payload.validation.failed %}
+      <ul>
+      {% for f in payload.validation.failed %}
+        <li><span class="flag-low">{{ f.reason_code or f.rule_id }}</span> — {{ f.message }}</li>
+      {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Correct a field</h2>
+      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/corrections">
+        <input type="text" name="changes" placeholder='{"grand_total": "1180.00"}' required style="margin-bottom:8px;">
+        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
+        <button class="btn" type="submit">Apply correction</button>
+      </form>
+      <p class="muted" style="font-size:12px;">Submit changes as a JSON object of field paths to values.</p>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Select PO</h2>
+      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/select-po">
+        <input type="text" name="po_number" placeholder="PO-50021" required style="margin-bottom:8px;">
+        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
+        <button class="btn" type="submit">Select PO</button>
+      </form>
+    </div>
+
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Resolution</h2>
+      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/resolution">
+        <select name="action" style="margin-bottom:8px;">
+          <option value="approve">Approve</option>
+          <option value="reject">Reject</option>
+          <option value="request_info">Request info</option>
+        </select>
+        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
+        <label style="display:block; margin-bottom:8px;"><input type="checkbox" name="override" value="true" style="width:auto;"> Override (approver only)</label>
+        <button class="btn" type="submit">Resolve</button>
+      </form>
+    </div>
+
+    {% if payload.review_actions %}
+    <div class="section">
+      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Review history</h2>
+      {% for a in payload.review_actions %}
+      <div class="field-row"><span>{{ a.action }}</span><span class="muted">{{ a.reviewer_id }} · {{ a.created_at }}</span><span>{{ a.reason }}</span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

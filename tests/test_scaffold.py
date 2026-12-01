@@ -25,7 +25,12 @@ def test_fastapi_app_exists() -> None:
 
     assert fastapi_app is not None
     # Verify the /health route is registered
-    routes = [route.path for route in fastapi_app.routes]  # type: ignore[attr-defined]
+    routes: list[str] = []
+    for route in fastapi_app.routes:
+        if hasattr(route, "routes"):
+            routes.extend(r.path for r in route.routes)
+        elif hasattr(route, "path"):
+            routes.append(route.path)
     assert "/health" in routes, f"/health not found in routes: {routes}"
 
 
