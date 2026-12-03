@@ -334,6 +334,24 @@ Goal: a human can resolve uncertain invoices, and every action is audited and pa
   fixture inventory; `scripts/export_fixtures.py` materialises the PDFs for manual upload.
   Commit `9c92024`.
 
+### T4.6 Reviewer interface polish and drop-in upload
+- Depends on: T3.4, T4.1.
+- Make the queue and case workbench usable at desk and phone widths; add a single-file drag-and-drop
+  intake that runs the pipeline and opens the case.
+- **Acceptance:** the queue and review pages render at 1280×720 and 390×844; a dropped PDF is
+  decided and opened; a non-PDF is refused without creating an invoice; role gating and the stage
+  rail mirror the server rules; every existing UI assertion still passes.
+- [x] Done. Status: 2026-12-02 — "security print" design system with self-hosted OFL fonts in
+  [app/api/static/](file:///home/satvik/Documents/VeriPay/app/api/static) (`app.css`, `app.js`,
+  `fonts/`); queue rewrite with drop zone, decision mix, search/paging and mobile cards;
+  case workbench with findings first, stage rail, confidence meters, correction and PO dialogs,
+  audit timeline and a role-aware sticky resolution bar; `POST /review/upload` in
+  [ui.py](file:///home/satvik/Documents/VeriPay/app/api/ui.py) authenticates by cookie, calls
+  `receive_invoice(actor=…)` then `run_invoice(reset_stale=False)`; `counts`/`q` added to
+  [listing.py](file:///home/satvik/Documents/VeriPay/app/review/listing.py);
+  `tests/api/test_ui_upload.py` (5 tests) plus additive rail/count/search assertions; 312 tests
+  pass and `ruff`, `mypy`, `lint-imports` are clean.
+
 ### M4 Exit gate
 - [x] Full fixture run passes and the metrics report is saved to `docs/METRICS.md`
 - [x] False approval rate reported (target zero)

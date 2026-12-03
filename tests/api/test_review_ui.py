@@ -83,6 +83,29 @@ async def test_review_detail_renders_pdf_and_fields(
 
 
 @pytest.mark.asyncio
+async def test_review_page_shows_pipeline_rail_and_role_gating(
+    client: AsyncClient, session_factory, storage_root
+) -> None:
+    invoice_id = await _ready_invoice(session_factory)
+
+    await client.post(
+        "/login", data={"username": "reviewer", "password": "reviewer-token", "next": "/review"}
+    )
+    reviewer_html = (await client.get(f"/review/{invoice_id}")).text
+    assert "data-stage-rail" in reviewer_html
+    assert reviewer_html.count('data-stage-state="done"') == 7
+    assert 'data-can-approve="false"' in reviewer_html
+    assert "Only an approver can approve" in reviewer_html
+
+    await client.post(
+        "/login", data={"username": "approver", "password": "approver-token", "next": "/review"}
+    )
+    approver_html = (await client.get(f"/review/{invoice_id}")).text
+    assert 'data-can-approve="true"' in approver_html
+    assert "Only an approver can approve" not in approver_html
+
+
+@pytest.mark.asyncio
 async def test_edge_case_1_scanned_invoice_resolved_end_to_end_via_ui(
     client: AsyncClient, session_factory, storage_root
 ) -> None:

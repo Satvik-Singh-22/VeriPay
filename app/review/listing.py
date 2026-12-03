@@ -46,12 +46,18 @@ async def list_invoices(
     status: str | None = None,
     decision: str | None = None,
     vendor: str | None = None,
+    q: str | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     limit: int = 100,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Return filtered invoice summaries ordered newest-first."""
+    """Return filtered invoice summaries ordered newest-first.
+
+    ``counts`` describes every matched invoice, not just the requested page, so
+    the queue header stays accurate while paging. ``q`` matches the invoice
+    number, vendor name or invoice id.
+    """
     stmt = select(Invoice).order_by(Invoice.received_at.desc())
     if status:
         stmt = stmt.where(Invoice.status == status)
@@ -60,6 +66,7 @@ async def list_invoices(
     start_date = _parse_date(date_from)
     end_date = _parse_date(date_to)
     vendor_query = vendor.strip().lower() if vendor and vendor.strip() else None
+    text_query = q.strip().lower() if q and q.strip() else None
 
     matched: list[dict[str, Any]] = []
     for invoice in invoices:
@@ -87,15 +94,26 @@ async def list_invoices(
             if not vendor_name or vendor_query not in str(vendor_name).lower():
                 continue
 
+        invoice_number = canonical.get("invoice_number") if isinstance(canonical, dict) else None
+        if text_query:
+            haystack = " ".join(
+                part
+                for part in (
+                    str(vendor_name or ""),
+                    str(invoice_number or ""),
+                    invoice.invoice_id,
+                )
+            ).lower()
+            if text_query not in haystack:
+                continue
+
         matched.append(
             {
                 "invoice_id": invoice.invoice_id,
                 "status": invoice.status,
                 "decision": row_decision,
                 "vendor_name": vendor_name,
-                "invoice_number": canonical.get("invoice_number")
-                if isinstance(canonical, dict)
-                else None,
+                "invoice_number": invoice_number,
                 "grand_total": canonical.get("grand_total")
                 if isinstance(canonical, dict)
                 else None,
@@ -108,8 +126,14 @@ async def list_invoices(
         )
 
     total = len(matched)
+    counts = {
+        "approved": sum(1 for row in matched if row["decision"] == "APPROVED"),
+        "needs_review": sum(1 for row in matched if row["decision"] == "NEEDS_REVIEW"),
+        "rejected": sum(1 for row in matched if row["decision"] == "REJECTED"),
+        "undecided": sum(1 for row in matched if row["decision"] is None),
+    }
     page = matched[offset : offset + limit]
-    return {"total": total, "items": page}
+    return {"total": total, "counts": counts, "items": page}
 
 
 __all__ = ["list_invoices"]

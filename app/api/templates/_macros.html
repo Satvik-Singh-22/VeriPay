@@ -1,0 +1,30 @@
+{# Shared presentation macros. Imported with context so filters apply. #}
+
+{% macro decision_stamp(decision, label, policy_version) %}
+<div class="stamp stamp-{{ (decision or 'pending')|lower }}" data-decision="{{ decision or 'PENDING' }}">
+  <span class="stamp-word">{{ label }}</span>
+  <span class="stamp-meta">
+    <span>{{ decision or 'PENDING' }}</span>
+    {% if policy_version %}<span class="stamp-policy">policy {{ policy_version }}</span>{% endif %}
+  </span>
+</div>
+{% endmacro %}
+
+{% macro confidence_meter(confidence, flag) %}
+{% if confidence is not none %}
+<span class="conf flag-{{ flag }}">
+  <span class="conf-track"><span class="conf-fill" style="width: {{ (confidence * 100)|round|int }}%"></span></span>
+  {{ '%.2f'|format(confidence) }}
+</span>
+{% else %}
+<span class="conf flag-missing">unverified</span>
+{% endif %}
+{% endmacro %}
+
+{% macro money_value(value, currency) -%}
+{%- if value is none or value == '' -%}<span class="is-missing">not stated</span>{%- else -%}{{ value|money(currency) }}{%- endif -%}
+{% endmacro %}
+
+{% macro value_text(value) -%}
+{%- if value is none or value == '' -%}<span class="is-missing">not stated</span>{%- else -%}{{ value }}{%- endif -%}
+{% endmacro %}

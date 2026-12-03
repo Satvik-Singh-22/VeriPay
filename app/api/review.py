@@ -75,18 +75,20 @@ async def get_invoices(
     status: str | None = Query(default=None),
     decision: str | None = Query(default=None),
     vendor: str | None = Query(default=None),
+    q: str | None = Query(default=None),
     date_from: str | None = Query(default=None),
     date_to: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> dict[str, Any]:
-    """List invoices with optional status, decision, vendor and date filters."""
+    """List invoices with optional status, decision, vendor, text and date filters."""
     del principal
     return await list_invoices(
         session,
         status=status,
         decision=decision,
         vendor=vendor,
+        q=q,
         date_from=date_from,
         date_to=date_to,
         limit=limit,

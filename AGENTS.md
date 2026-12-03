@@ -46,14 +46,19 @@ uvicorn app.api.main:app --reload
 
 `asyncio_mode = "auto"` is enabled, so async tests do not need a marker.
 
-## Current state (2026-12-01)
+## Current state (2026-12-02)
 
 - M0–M4 are complete; the M4 exit gate passed with a 0.00% false approval rate over 39 labelled
-  documents.
+  documents. T4.6 refreshed the reviewer interface and added drop-in upload; 312 tests pass.
 - The API exposes `POST /invoices`, `GET /invoices`, `GET /invoices/{id}`,
   `GET /invoices/{id}/audit`, `GET /invoices/{id}/result`, `GET /invoices/{id}/file` and
   `POST /invoices/{id}/reprocess`; the pipeline runs typed → text_extracted → fields_extracted →
   normalised → evidence_gathered → decided via the DB-backed job queue (`app/pipeline/`).
+- The reviewer UI lives at `/login` and `/review`. `GET /review` supports `q`, `status`,
+  `decision`, `vendor`, `date_from`, `date_to` and `page`; `POST /review/upload` (cookie auth)
+  accepts one PDF, runs `receive_invoice(actor=…)` then `run_invoice(reset_stale=False)` and
+  redirects to `/review/{id}`. `app/api/static/` holds `css/app.css`, `js/app.js` and self-hosted
+  OFL fonts; `app/api/main.py` mounts `/static`.
 - Ingestion, listing, audit and reprocessing require authentication (`Authorization: Bearer` or the
   signed browser session). Logs are scrubbed, security headers are set, and storage can optionally
   be encrypted at rest.
@@ -91,6 +96,10 @@ uvicorn app.api.main:app --reload
 - **Reference importers:** `app/db/importers.py` upserts by natural key and reports bad rows
   instead of dropping them. Excel sheets are `vendors`, `vendor_aliases`, `purchase_orders`,
   `po_lines`; `allowed_currencies` uses a pipe separator. See `docs/ASSUMPTIONS.md`.
+- **Static assets:** `app/api/static/` is mounted at `/static`; templates link `css/fonts.css` and
+  `css/app.css`. Keep the interface offline — no CDN — and leave the OFL licence files beside the
+  self-hosted woff2 fonts. The upload form, correction form and resolution form must still work
+  without `js/app.js`.
 
 ## Ambiguity
 

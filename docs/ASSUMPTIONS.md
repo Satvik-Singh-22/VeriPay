@@ -33,3 +33,9 @@ Agents: add an entry here whenever you choose the conservative behaviour due to 
 | 27 | 2026-12-01 | T3.3 | The auth token store is configuration-based (`AUTH_TOKENS`) with demo tokens until T4.3 | No user table exists; T4.3 replaces this with a real store |
 | 28 | 2026-12-01 | T3.3 | Overrides of a rejected decision are allowed for an approver with `override=true` and are audited | Spec requires an explicit, audited approver override |
 | 29 | 2026-12-01 | T3.4 | The reviewer screen uses an HttpOnly session cookie holding the demo token; T4.3 hardens signing and expiry | Keeps the UI usable without a separate auth backend |
+| 30 | 2026-12-02 | T4.6 | The drop zone accepts one PDF and runs the pipeline synchronously in the request, opening the case when it finishes | A reviewer handles one document at a time; batch upload remains M5 and the synchronous path shows the decision immediately |
+| 31 | 2026-12-02 | T4.6 | The UI calls `run_invoice(..., reset_stale=False)` so it cannot release jobs owned by a live worker | The worker and the UI may share a database; resetting stale jobs from a request would disturb another invoice |
+| 32 | 2026-12-02 | T4.6 | Queue `counts` describe the full filtered set while paging shows 25 rows at a time | The header must not change as the reviewer moves between pages |
+| 33 | 2026-12-02 | T4.6 | Public Sans, Spectral and IBM Plex Mono are self-hosted OFL woff2 files under `app/api/static/fonts/` with their licences | Keeps the demo offline and avoids a third-party font CDN at runtime |
+| 34 | 2026-12-02 | T4.6 | The decision stamp shows the friendly word plus the canonical decision code and policy version in small print | The reviewer sees plain language while the auditable decision and policy stay visible |
+| 35 | 2026-12-02 | T4.6 | Approval availability hints mirror the server rules; the server remains authoritative | Presentation only — no decision or role rule is reimplemented in the browser |

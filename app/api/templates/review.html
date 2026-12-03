@@ -1,37 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Invoice {{ payload.invoice.invoice_id[:8] }} — VeriPay{% endblock %}
+{% from "_macros.html" import decision_stamp, confidence_meter, money_value, value_text with context %}
+{% block title %}{{ vendor_name or 'Invoice' }} — VeriPay{% endblock %}
 {% block body %}
-<div class="two-col">
-  <section class="pane pdf">
-    <div class="pdf-bar">
-      <span class="label">Original document</span>
-      <span style="font-size:13px;">
-        <a href="/review">Queue</a> ·
-        <a href="{{ payload.file_url }}" target="_blank" rel="noopener">Open original PDF</a>
+<div class="workbench">
+  <section class="doc-pane" aria-label="Source document">
+    <div class="doc-bar">
+      <span class="doc-label">Original document</span>
+      {% if payload.invoice.pdf_type %}<span class="tag">{{ payload.invoice.pdf_type }}</span>{% endif %}
+      <span class="doc-actions">
+        <a class="btn btn-quiet" href="/review">← Queue</a>
+        <a class="btn btn-quiet" href="{{ payload.file_url }}" target="_blank" rel="noopener">Open PDF</a>
       </span>
     </div>
-    <iframe src="{{ payload.file_url }}" style="width:100%; height:calc(100vh - 76px); border:1px solid var(--rule); background:#fff;" title="invoice pdf"></iframe>
+    <iframe class="doc-frame" src="{{ payload.file_url }}#view=FitH" title="Original invoice PDF"></iframe>
   </section>
-  <section class="pane case">
-    {% if error %}<p class="error" style="padding:12px 20px; border-bottom:1px solid var(--rule);">{{ error }}</p>{% endif %}
-    <div class="ribbon">
-      <div style="display:flex; justify-content:space-between; align-items:baseline;">
-        <div class="decision decision-{{ payload.decision.decision or 'PENDING' }}">{{ payload.decision.decision or 'PENDING' }}</div>
-        {% if payload.decision.policy_version %}
-        <span class="mono" style="font-size:11px; color:#C3C8BE;">policy {{ payload.decision.policy_version }}</span>
-        {% endif %}
+
+  <section class="case-pane" id="case">
+    {% if error %}
+    <div class="notice notice-error" role="alert" style="margin:16px 22px 0;">{{ error }}</div>
+    {% endif %}
+
+    <header class="case-head">
+      <div class="case-top">
+        <div class="case-id">
+          <h1 class="case-vendor">{{ vendor_name or 'Unrecognised invoice' }}</h1>
+          <p class="case-number mono">{{ invoice_number or 'No invoice number extracted' }}</p>
+          <p class="case-sub">
+            <span class="mono">{{ short_id }}…</span>
+            <span class="sep">{{ status_label }}</span>
+            {% if payload.invoice.received_at %}<span class="sep">received {{ payload.invoice.received_at|short_date }}</span>{% endif %}
+            {% if payload.extraction.version %}<span class="sep">extraction v{{ payload.extraction.version }}</span>{% endif %}
+          </p>
+        </div>
+        {{ decision_stamp(payload.decision.decision, decision_label, payload.decision.policy_version) }}
       </div>
-      <div class="muted" style="color:#C3C8BE; margin-top:6px; font-size:13px; max-width:72ch;">{{ payload.decision.explanation or 'Awaiting pipeline completion.' }}</div>
-    </div>
+
+      {% if payload.decision.explanation %}
+      <details class="explanation" {% if not payload.decision.decision %}open{% endif %}>
+        <summary>Why this decision</summary>
+        <p class="explanation-text">{{ payload.decision.explanation }}</p>
+      </details>
+      {% endif %}
+
+      <ol class="stage-rail" data-stage-rail aria-label="Pipeline progress">
+        {% for stage in stage_rail %}
+        <li class="stage stage-{{ stage.state }}" data-stage-state="{{ stage.state }}">{{ stage.label }}</li>
+        {% endfor %}
+      </ol>
+    </header>
 
     {% if payload.processing_error %}
-    <div class="section">
-      <div class="notice-box" style="border-left-color: var(--oxide);">
-        <strong class="flag-low">Processing error at {{ payload.processing_error.stage }}</strong>:
-        <span class="mono">{{ payload.processing_error.error }}</span>
-      </div>
+    <div class="notice notice-error" role="alert" style="margin:16px 22px 0;">
+      <strong>Processing stopped at {{ payload.processing_error.stage }}</strong>
+      <p class="mono" style="font-size:12px;">{{ payload.processing_error.error }}</p>
       {% if not read_only %}
-      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/reprocess" style="margin-top:10px;">
+      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/reprocess">
         <input type="hidden" name="stage" value="failed">
         <button class="btn" type="submit">Retry failed stage</button>
       </form>
@@ -39,116 +62,262 @@
     </div>
     {% endif %}
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Invoice</h2>
-      <div class="field-row"><span>Invoice ID</span><span class="mono">{{ payload.invoice.invoice_id }}</span><span></span></div>
-      <div class="field-row"><span>Status</span><span>{{ payload.invoice.status }}</span><span></span></div>
-      <div class="field-row"><span>PDF type</span><span>{{ payload.invoice.pdf_type or '—' }}</span><span></span></div>
-      <div class="field-row"><span>Received</span><span class="muted">{{ payload.invoice.received_at }}</span><span></span></div>
-      <div class="field-row"><span>Original PDF</span><a href="{{ payload.file_url }}" target="_blank" rel="noopener">Download / view PDF</a><span></span></div>
-    </div>
+    <nav class="case-nav" aria-label="Sections">
+      <a href="#findings">Findings</a>
+      <a href="#fields">Fields</a>
+      <a href="#lines">Lines</a>
+      <a href="#po">PO match</a>
+      <a href="#financial">Financial</a>
+      <a href="#duplicates">Duplicates</a>
+      <a href="#validation">Validation</a>
+      <a href="#audit">Audit</a>
+      {% if payload.review_actions %}<a href="#history">History</a>{% endif %}
+    </nav>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Extracted fields</h2>
-      {% for f in payload.fields %}
-      <div class="field-row">
-        <span>{{ f.path }}</span>
-        <span class="mono">{{ f.value if f.value is not none else '—' }}</span>
-        <span class="mono {% if f.flag == 'low' %}flag-low{% elif f.flag == 'review' %}flag-review{% elif f.flag == 'accepted' %}flag-accepted{% else %}flag-missing{% endif %}">{{ f.confidence if f.confidence is not none else '—' }}</span>
+    <section class="section" id="findings">
+      <div class="section-head">
+        <h2 class="section-title">Findings</h2>
+        <span class="section-note">{{ findings|length }} to look at</span>
       </div>
-      {% endfor %}
-    </div>
+      {% if findings %}
+      <ul class="findings">
+        {% for finding in findings %}
+        <li class="finding">
+          <span class="severity severity-{{ finding.severity }}">{{ finding.label }}</span>
+          <div>
+            <span class="finding-code">{{ finding.code }}</span>
+            <p class="finding-msg">{{ finding.message }}</p>
+            {% if finding.inputs %}
+            <div class="finding-inputs">
+              {% for name, value in finding.inputs.items() %}
+              <span>{{ name|humanize }} <b>{{ value if value is not none else '—' }}</b></span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="clear-note">Nothing flagged. Every extracted value verified against the source text.</p>
+      {% endif %}
+    </section>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Line items</h2>
-      <table class="recon">
-        <thead><tr><th>#</th><th>Description</th><th>Qty</th><th>Unit price</th><th>Line total</th><th>Conf.</th></tr></thead>
+    <section class="section" id="fields">
+      <div class="section-head">
+        <h2 class="section-title">Extracted fields</h2>
+        <span class="section-note">confidence · source check</span>
+      </div>
+      <div class="fields">
+        {% for f in payload.fields %}
+        <div class="field">
+          <div class="field-name">
+            <span class="field-label">{{ f.path|field_label }}</span>
+            <span class="field-path">{{ f.path }}</span>
+          </div>
+          <div class="field-value">
+            {% if f.path in money_fields %}
+              {{ money_value(f.value, currency) }}
+            {% else %}
+              {{ value_text(f.value) }}
+            {% endif %}
+          </div>
+          <div class="field-meta">
+            {{ confidence_meter(f.confidence, f.flag) }}
+            {% if f.source_verified is sameas true %}
+            <span class="tag tag-good">verified</span>
+            {% elif f.source_verified is sameas false %}
+            <span class="tag tag-bad">not in source</span>
+            {% endif %}
+            {% if f.page %}
+            <a href="{{ payload.file_url }}#page={{ f.page }}" target="_blank" rel="noopener">page {{ f.page }}</a>
+            {% endif %}
+            {% if f.method %}<span class="muted">{{ f.method }}</span>{% endif %}
+            {% if can_edit %}
+            <button
+              class="linkish js-correct"
+              type="button"
+              data-path="{{ f.path }}"
+              data-label="{{ f.path|field_label }}"
+              data-value="{{ f.value if f.value is not none else '' }}"
+            >Correct</button>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="section" id="lines">
+      <div class="section-head">
+        <h2 class="section-title">Line items</h2>
+        <span class="section-note">{{ payload.lines|length }} line{{ '' if payload.lines|length == 1 else 's' }}</span>
+      </div>
+      <table class="items">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Description</th>
+            <th scope="col" class="num">Qty</th>
+            <th scope="col" class="num">Unit price</th>
+            <th scope="col" class="num">Tax</th>
+            <th scope="col" class="num">Line total</th>
+            <th scope="col" class="num">Conf.</th>
+          </tr>
+        </thead>
         <tbody>
         {% for line in payload.lines %}
           <tr>
-            <td class="mono">{{ line.index }}</td>
-            <td>{{ line.description or '—' }}</td>
-            <td class="mono">{{ line.quantity or '—' }}</td>
-            <td class="mono">{{ line.unit_price or '—' }}</td>
-            <td class="mono">{{ line.line_total or '—' }}</td>
-            <td class="mono {% if line.flag == 'low' %}flag-low{% elif line.flag == 'review' %}flag-review{% elif line.flag == 'accepted' %}flag-accepted{% else %}flag-missing{% endif %}">{{ line.confidence if line.confidence is not none else '—' }}</td>
-          </tr>
-        {% else %}
-          <tr><td colspan="6" class="muted">No line items extracted.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Vendor</h2>
-      {% for k, v in payload.vendor.items() %}
-      <div class="field-row"><span>{{ k }}</span><span class="mono">{{ v }}</span><span></span></div>
-      {% else %}
-      <p class="muted">No vendor evidence recorded.</p>
-      {% endfor %}
-    </div>
-
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">PO candidates &amp; matching</h2>
-      <table class="recon">
-        <thead><tr><th>Rank</th><th>PO</th><th>Score</th><th>Breakdown</th><th>Basis</th><th>Selected</th><th>Status</th></tr></thead>
-        <tbody>
-        {% for c in payload.po_candidates %}
-          <tr>
-            <td class="mono">{{ c.rank }}</td>
-            <td class="mono">{{ c.po_number }}</td>
+            <td class="mono muted">{{ line.index + 1 }}</td>
             <td>
-              <span class="mono">{{ '%.2f'|format(c.score) }}</span>
-              <span class="score-bar" style="width: {{ (c.score * 60)|int }}px;"></span>
+              {{ line.description or '—' }}
+              {% if line.sku %}<span class="desc-sub mono">{{ line.sku }}</span>{% endif %}
+              {% if can_edit %}
+              <button
+                class="linkish js-correct"
+                type="button"
+                data-path="line_items[{{ line.index }}].line_total"
+                data-label="Line {{ line.index + 1 }} line total"
+                data-value="{{ line.line_total if line.line_total is not none else '' }}"
+              >Correct total</button>
+              {% endif %}
             </td>
-            <td class="mono" style="font-size:11px;">{% for k, v in (c.breakdown or {}).items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-            <td>{{ c.selection_basis }}</td>
-            <td>{% if c.selected %}yes{% else %}—{% endif %}</td>
-            <td>{{ c.po_status or '—' }}</td>
+            <td class="num">{{ line.quantity or '—' }}{% if line.unit %} <span class="muted">{{ line.unit }}</span>{% endif %}</td>
+            <td class="num">{{ line.unit_price or '—' }}</td>
+            <td class="num">{{ line.tax_amount or line.tax_rate or '—' }}</td>
+            <td class="num">{{ line.line_total or '—' }}</td>
+            <td class="num">{{ confidence_meter(line.confidence, line.flag) }}</td>
           </tr>
         {% else %}
-          <tr><td colspan="7" class="muted">No PO candidates found.</td></tr>
+          <tr><td colspan="7" class="muted">No line items were extracted.</td></tr>
         {% endfor %}
         </tbody>
       </table>
-      <div class="notice-box">
-        <strong>Three-way matching (GRN):</strong> Not implemented — requires goods-receipt data.
+
+      <div class="totals">
+        <div class="total-row"><span>Subtotal</span><strong>{{ money_value(subtotal, currency) }}</strong></div>
+        <div class="total-row"><span>Tax</span><strong>{{ money_value(tax_total, currency) }}</strong></div>
+        <div class="total-row total-grand"><span>Grand total</span><strong>{{ money_value(grand_total, currency) }}</strong></div>
       </div>
-    </div>
+    </section>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Financial analysis</h2>
-      {% for k, v in payload.financial.items() %}
-      <div class="field-row"><span>{{ k }}</span><span class="mono">{{ v }}</span><span></span></div>
-      {% endfor %}
-    </div>
+    <section class="section" id="po">
+      <div class="section-head">
+        <h2 class="section-title">PO candidates</h2>
+        <span class="section-note">deterministic score</span>
+      </div>
+      {% if payload.po_candidates %}
+      <ul class="candidates">
+        {% for c in payload.po_candidates %}
+        <li class="candidate {% if c.selected %}is-selected{% endif %}">
+          <div class="cand-head">
+            <span class="cand-po">{{ c.po_number }}</span>
+            {% if c.selected %}<span class="tag tag-good">selected</span>{% endif %}
+            {% if c.po_status %}<span class="tag">{{ c.po_status }}</span>{% endif %}
+            <span class="cand-score">{{ '%.2f'|format(c.score) }}</span>
+          </div>
+          <div class="score-track"><span style="width: {{ (c.score * 100)|round|int }}%"></span></div>
+          <div class="cand-meta">
+            <span>rank {{ c.rank }}</span>
+            <span>basis {{ c.selection_basis or '—' }}</span>
+            {% if c.po_currency %}<span>{{ c.po_total_value|money(c.po_currency) }}</span>{% endif %}
+            {% if not c.meets_min_score %}<span class="tone-warn">below match floor</span>{% endif %}
+          </div>
+          {% if c.breakdown %}
+          <dl class="breakdown">
+            {% for name, value in c.breakdown.items() %}
+            <div><dt>{{ name|humanize }}</dt><dd>{{ value }}</dd></div>
+            {% endfor %}
+          </dl>
+          {% endif %}
+          {% if can_edit %}
+          <button
+            class="linkish js-select-po"
+            type="button"
+            data-po="{{ c.po_number }}"
+            data-selected="{{ 'true' if c.selected else 'false' }}"
+          >{% if c.selected %}Change PO{% else %}Select this PO{% endif %}</button>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="section-lead">No PO candidate cleared the matching floor. You can still select one by number.</p>
+      {% endif %}
+      <div class="notice notice-info">
+        <strong>Three-way matching (GRN):</strong> not implemented — requires goods-receipt data.
+      </div>
+    </section>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Duplicates</h2>
-      {% if payload.duplicates.hits %}
-        {% for h in payload.duplicates.hits %}
-        <div class="field-row"><span>{{ h.classification }}</span><span class="mono">{{ h.invoice_id }}</span><span>{{ h.matched_fields|join(', ') }}</span></div>
+    <section class="section" id="vendor">
+      <h2 class="section-title">Vendor</h2>
+      {% if vendor_rows %}
+        {% for row in vendor_rows %}
+        <div class="fact-row">
+          <span class="fact-label">{{ row.label }}</span>
+          <span class="fact-value tone-{{ row.tone }}">{{ row.value }}</span>
+        </div>
         {% endfor %}
       {% else %}
-        <p class="muted">No duplicate hits.</p>
+      <p class="section-lead">No vendor evidence recorded.</p>
       {% endif %}
-    </div>
+    </section>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Validation summary</h2>
-      <p class="muted">
-        Passed <strong class="mono flag-accepted">{{ payload.validation.counts.passed }}</strong> ·
-        Failed <strong class="mono flag-low">{{ payload.validation.counts.failed }}</strong> ·
-        Skipped <strong class="mono">{{ payload.validation.counts.skipped }}</strong>
+    <section class="section" id="financial">
+      <div class="section-head">
+        <h2 class="section-title">Financial analysis</h2>
+        {% if amount_check %}
+        <span class="tag {{ 'tag-bad' if amount_check.status == 'failed' else 'tag-good' }}">{{ amount_check.status }}</span>
+        {% endif %}
+      </div>
+      {% if amount_check and amount_check.status == 'failed' %}
+      <div class="notice notice-error">
+        <strong>{{ amount_check.reason_code or amount_check.rule_id }}</strong>
+        <p>{{ amount_check.message }}</p>
+      </div>
+      {% endif %}
+      {% for row in financial_rows %}
+      <div class="fact-row">
+        <span class="fact-label">{{ row.label }}</span>
+        <span class="fact-value {% if row.key == 'variance' %}tone-warn{% endif %}">{{ row.value }}</span>
+      </div>
+      {% endfor %}
+      {% if not financial_rows %}
+      <p class="section-lead">No amount comparison was recorded for this invoice.</p>
+      {% endif %}
+    </section>
+
+    <section class="section" id="duplicates">
+      <h2 class="section-title">Duplicates</h2>
+      {% if payload.duplicates.hits %}
+      <ul class="hits">
+        {% for h in payload.duplicates.hits %}
+        <li class="hit">
+          <span class="tag tag-warn">{{ duplicate_labels.get(h.classification, h.classification|humanize) }}</span>
+          <a class="mono" href="/review/{{ h.invoice_id }}">{{ h.invoice_id[:8] }}…</a>
+          <span class="muted">matched {{ h.matched_fields|join(', ') if h.matched_fields else '—' }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="section-lead">No duplicate hits.</p>
+      {% endif %}
+    </section>
+
+    <section class="section" id="validation">
+      <h2 class="section-title">Validation summary</h2>
+      <p class="counts-line">
+        Passed <strong>{{ payload.validation.counts.passed }}</strong> ·
+        Failed <strong>{{ payload.validation.counts.failed }}</strong> ·
+        Skipped <strong>{{ payload.validation.counts.skipped }}</strong>
       </p>
       {% if payload.validation.failed %}
       <details class="val-group" open>
         <summary class="flag-low">Failed rules ({{ payload.validation.counts.failed }})</summary>
         <ul>
-        {% for f in payload.validation.failed %}
-          <li><span class="mono flag-low">{{ f.reason_code or f.rule_id }}</span> — {{ f.message }}</li>
-        {% endfor %}
+          {% for rule in payload.validation.failed %}
+          <li><span class="mono flag-low">{{ rule.reason_code or rule.rule_id }}</span> — {{ rule.message }}</li>
+          {% endfor %}
         </ul>
       </details>
       {% endif %}
@@ -156,9 +325,9 @@
       <details class="val-group">
         <summary class="flag-accepted">Passed rules ({{ payload.validation.counts.passed }})</summary>
         <ul>
-        {% for p in payload.validation.passed %}
-          <li><span class="mono">{{ p.rule_id }}</span> — {{ p.message }}</li>
-        {% endfor %}
+          {% for rule in payload.validation.passed %}
+          <li><span class="mono">{{ rule.rule_id }}</span> — {{ rule.message }}</li>
+          {% endfor %}
         </ul>
       </details>
       {% endif %}
@@ -166,82 +335,175 @@
       <details class="val-group">
         <summary class="muted">Skipped rules ({{ payload.validation.counts.skipped }})</summary>
         <ul>
-        {% for s in payload.validation.skipped %}
-          <li><span class="mono">{{ s.rule_id }}</span> — {{ s.message }}</li>
-        {% endfor %}
+          {% for rule in payload.validation.skipped %}
+          <li><span class="mono">{{ rule.rule_id }}</span> — {{ rule.message }}</li>
+          {% endfor %}
         </ul>
       </details>
       {% endif %}
-    </div>
+    </section>
 
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Audit trail</h2>
-      <table class="recon">
-        <thead><tr><th>#</th><th>Time</th><th>Stage</th><th>Actor</th><th>Result</th><th>Detail</th></tr></thead>
-        <tbody>
+    <section class="section" id="audit">
+      <h2 class="section-title">Audit trail</h2>
+      <ol class="timeline">
         {% for ev in payload.audit_events %}
-          <tr>
-            <td class="mono">{{ ev.sequence }}</td>
-            <td class="mono muted" style="font-size:11px;">{{ ev.timestamp }}</td>
-            <td class="mono">{{ ev.stage }}</td>
-            <td>{{ ev.actor }}</td>
-            <td class="mono">{{ ev.result or '—' }}</td>
-            <td class="mono" style="font-size:11px;">{{ ev.detail or '—' }}</td>
-          </tr>
+        <li class="{% if ev.result == 'rejected' or ev.result == 'failed' %}is-failed{% elif ev.stage in ['resolved', 'review'] %}is-resolution{% endif %}">
+          <div class="tl-head">
+            <span class="tl-stage">{{ ev.stage }}</span>
+            <span class="tl-result">{{ ev.result or '—' }}</span>
+          </div>
+          <p class="tl-meta">
+            <span>#{{ ev.sequence }}</span>
+            <span class="sep">{{ ev.timestamp|short_date }}</span>
+            <span class="sep">{{ ev.actor }}</span>
+          </p>
+          {% if ev.detail %}
+          <details>
+            <summary>detail</summary>
+            <pre>{{ ev.detail|pretty_json }}</pre>
+          </details>
+          {% endif %}
+        </li>
         {% else %}
-          <tr><td colspan="6" class="muted">No audit events recorded.</td></tr>
+        <li><span class="muted">No audit events recorded.</span></li>
         {% endfor %}
-        </tbody>
-      </table>
-    </div>
-
-    {% if not read_only %}
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Correct a field</h2>
-      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/corrections">
-        <input type="text" name="changes" placeholder='{"grand_total": "1180.00"}' required style="margin-bottom:8px;">
-        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
-        <button class="btn" type="submit">Apply correction</button>
-      </form>
-      <p class="muted" style="font-size:12px;">Submit changes as a JSON object of field paths to values.</p>
-    </div>
-
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Select PO</h2>
-      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/select-po">
-        <input type="text" name="po_number" placeholder="PO-50021" required style="margin-bottom:8px;">
-        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
-        <button class="btn" type="submit">Select PO</button>
-      </form>
-    </div>
-
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Resolution</h2>
-      <form method="post" action="/review/{{ payload.invoice.invoice_id }}/resolution">
-        <select name="action" style="margin-bottom:8px;">
-          <option value="approve">Approve</option>
-          <option value="reject">Reject</option>
-          <option value="request_info">Request info</option>
-        </select>
-        <input type="text" name="reason" placeholder="Reason" required style="margin-bottom:8px;">
-        <label style="display:block; margin-bottom:8px;"><input type="checkbox" name="override" value="true" style="width:auto;"> Override (approver only)</label>
-        <button class="btn" type="submit">Resolve</button>
-      </form>
-    </div>
-    {% else %}
-    <div class="section">
-      <a class="btn" href="/review/{{ payload.invoice.invoice_id }}">Open reviewer actions</a>
-    </div>
-    {% endif %}
+      </ol>
+    </section>
 
     {% if payload.review_actions %}
-    <div class="section">
-      <h2 class="serif" style="margin:0 0 8px; font-size:20px;">Review history</h2>
-      {% for a in payload.review_actions %}
-      <div class="field-row"><span>{{ a.action }}</span><span class="muted">{{ a.reviewer_id }} · {{ a.created_at }}</span><span>{{ a.reason }}</span></div>
-      {% endfor %}
+    <section class="section" id="history">
+      <h2 class="section-title">Review history</h2>
+      <ol class="timeline">
+        {% for a in payload.review_actions %}
+        <li class="is-resolution">
+          <div class="tl-head">
+            <span class="tl-stage">{{ a.action|humanize }}</span>
+            <span class="tl-result">{{ a.reviewer_id }}</span>
+          </div>
+          <p class="tl-meta"><span class="sep">{{ a.created_at|short_date }}</span></p>
+          {% if a.reason %}<p class="history-reason">{{ a.reason }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    {% if read_only %}
+    <div class="readonly-bar">
+      <span>Read-only result view. Decisions are recorded, never paid.</span>
+      <a class="btn" href="/review/{{ payload.invoice.invoice_id }}">Open reviewer actions</a>
+    </div>
+    {% else %}
+    <section class="section" id="resolution">
+      <div class="section-head">
+        <h2 class="section-title">Resolution</h2>
+        <span class="section-note">a person records the call</span>
+      </div>
+      <form id="resolution-form" method="post" action="/review/{{ payload.invoice.invoice_id }}/resolution">
+        <div class="control" style="margin-bottom:10px;">
+          <label for="resolution-action">Action</label>
+          <select id="resolution-action" name="action" {% if approval.terminal %}disabled{% endif %}>
+            <option value="approve" {% if not approval.can_approve %}disabled{% endif %}>Approve</option>
+            <option value="reject">Reject</option>
+            <option value="request_info">Request info</option>
+          </select>
+        </div>
+        <div class="control" style="margin-bottom:10px;">
+          <label for="resolution-reason">Reason (recorded in the audit trail)</label>
+          <textarea id="resolution-reason" name="reason" rows="3" required {% if approval.terminal %}disabled{% endif %}></textarea>
+        </div>
+        <label class="check" style="margin-bottom:10px;">
+          <input type="checkbox" name="override" value="true" {% if approval.terminal %}disabled{% endif %}>
+          Override a rejection (approver only)
+        </label>
+        <button class="btn btn-primary" type="submit" {% if approval.terminal %}disabled{% endif %}>Record decision</button>
+      </form>
+
+      <details class="manual">
+        <summary>Advanced — correct a field with raw JSON</summary>
+        <form class="inline-form" method="post" action="/review/{{ payload.invoice.invoice_id }}/corrections">
+          <input type="text" name="changes" placeholder='{"grand_total": "1180.00"}' required aria-label="Changes as JSON">
+          <input type="text" name="reason" placeholder="Reason" required aria-label="Correction reason">
+          <button class="btn" type="submit">Apply correction</button>
+        </form>
+      </details>
+
+      <details class="manual">
+        <summary>Advanced — select a PO by number</summary>
+        <form class="inline-form" method="post" action="/review/{{ payload.invoice.invoice_id }}/select-po">
+          <input type="text" name="po_number" placeholder="PO-50021" required aria-label="PO number">
+          <input type="text" name="reason" placeholder="Reason" required aria-label="PO selection reason">
+          <button class="btn" type="submit">Select PO</button>
+        </form>
+      </details>
+    </section>
+
+    <div class="action-bar" data-can-approve="{{ 'true' if approval.can_approve else 'false' }}">
+      <div class="action-note">
+        <strong>{% if approval.terminal %}Decision recorded{% else %}Record the decision{% endif %}</strong>
+        <span>
+          {% if approval.approve_block_reason %}
+            {{ approval.approve_block_reason }}
+          {% elif approval.second_approver %}
+            Above {{ approval.threshold_display }} — two approvers are required.
+          {% else %}
+            The engine recommends; you decide. Nothing is paid from here.
+          {% endif %}
+        </span>
+      </div>
+      <div class="action-buttons">
+        <button class="btn btn-danger" type="submit" form="resolution-form" name="action" value="reject" {% if approval.terminal %}disabled{% endif %}>Reject</button>
+        <button class="btn" type="submit" form="resolution-form" name="action" value="request_info" {% if approval.terminal %}disabled{% endif %}>Request info</button>
+        <button
+          class="btn btn-primary"
+          type="submit"
+          form="resolution-form"
+          name="action"
+          value="approve"
+          {% if not approval.can_approve %}disabled title="{{ approval.approve_block_reason or 'Approval is unavailable' }}"{% endif %}
+        >Approve</button>
+      </div>
     </div>
     {% endif %}
   </section>
 </div>
+
+{% if can_edit %}
+<dialog class="dialog" id="correct-dialog" aria-labelledby="correct-title">
+  <form class="dialog-form" method="post" action="/review/{{ payload.invoice.invoice_id }}/corrections" id="correct-form">
+    <h2 class="dialog-title" id="correct-title">Correct field</h2>
+    <p class="dialog-note" id="correct-note">The correction creates a new extraction version and re-runs the checks.</p>
+    <div class="control">
+      <label for="correct-value" id="correct-label">Value</label>
+      <input id="correct-value" type="text" required>
+    </div>
+    <div class="control">
+      <label for="correct-reason">Reason</label>
+      <textarea id="correct-reason" name="reason" rows="2" required></textarea>
+    </div>
+    <input type="hidden" name="changes" id="correct-changes" value="{}">
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close-dialog>Cancel</button>
+      <button class="btn btn-primary" type="submit">Save correction</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog" id="po-dialog" aria-labelledby="po-title">
+  <form class="dialog-form" method="post" action="/review/{{ payload.invoice.invoice_id }}/select-po" id="po-form">
+    <h2 class="dialog-title" id="po-title">Select a purchase order</h2>
+    <p class="dialog-note">Only a PO that exists in the register can be chosen.</p>
+    <p class="dialog-po mono" id="po-number">PO-—</p>
+    <input type="hidden" name="po_number" id="po-number-input">
+    <div class="control">
+      <label for="po-reason">Reason</label>
+      <textarea id="po-reason" name="reason" rows="2" required></textarea>
+    </div>
+    <div class="dialog-actions">
+      <button class="btn" type="button" data-close-dialog>Cancel</button>
+      <button class="btn btn-primary" type="submit">Select PO</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 {% endblock %}

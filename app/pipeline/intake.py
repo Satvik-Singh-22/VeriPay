@@ -49,12 +49,13 @@ async def _reject(
     reason_code: str,
     message: str,
     sha256: str | None,
+    actor: str,
 ) -> None:
     audit = AuditRepository(session)
     await audit.append(
         invoice_id=None,
         stage="received",
-        actor="api",
+        actor=actor,
         input_ref=f"sha256:{sha256}" if sha256 else None,
         result="rejected",
         detail={
@@ -69,12 +70,16 @@ async def receive_invoice(
     session: AsyncSession,
     data: bytes,
     policy: Policy,
+    *,
+    actor: str = "api",
 ) -> IntakeResult:
     """Validate and store *data*, returning the new invoice id.
 
     Raises :class:`IntakeError` for oversized, non-PDF, corrupt or encrypted
     uploads. In that case the original bytes are stored under ``var/rejected``
-    and an audit event is written; no invoice row is created.
+    and an audit event is written; no invoice row is created. ``actor`` names
+    the caller in the audit trail; the uploaded file name is never recorded
+    because it can contain invoice content.
     """
     limit_bytes = policy.intake.max_file_mb * 1024 * 1024
     digest = sha256_bytes(data) if data else None
@@ -86,6 +91,7 @@ async def receive_invoice(
             reason_code="INPUT_UNREADABLE_FILE",
             message="uploaded file is empty",
             sha256=digest,
+            actor=actor,
         )
         raise IntakeError("INPUT_UNREADABLE_FILE", "uploaded file is empty", sha256=digest)
 
@@ -97,6 +103,7 @@ async def receive_invoice(
             reason_code="INPUT_UNREADABLE_FILE",
             message=f"uploaded file exceeds the {policy.intake.max_file_mb} MB limit",
             sha256=digest,
+            actor=actor,
         )
         raise IntakeError(
             "INPUT_UNREADABLE_FILE",
@@ -114,6 +121,7 @@ async def receive_invoice(
             reason_code="INPUT_UNREADABLE_FILE",
             message=str(exc),
             sha256=digest,
+            actor=actor,
         )
         raise IntakeError("INPUT_UNREADABLE_FILE", str(exc), sha256=digest) from exc
 
@@ -132,7 +140,7 @@ async def receive_invoice(
     await audit.append(
         invoice_id=invoice.invoice_id,
         stage="received",
-        actor="api",
+        actor=actor,
         input_ref=f"sha256:{invoice.file_sha256}",
         result="accepted",
         detail={"size_bytes": len(data), "file_name": None},

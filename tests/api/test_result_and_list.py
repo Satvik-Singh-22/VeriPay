@@ -100,6 +100,32 @@ async def test_list_invoices_requires_auth_and_filters(
 
 
 @pytest.mark.asyncio
+async def test_list_reports_counts_and_supports_search(
+    client: AsyncClient, session_factory, storage_root
+) -> None:
+    ids = await _seed_three_decisions(session_factory)
+    headers = {"Authorization": "Bearer reviewer-token"}
+
+    body = (await client.get("/invoices", headers=headers)).json()
+    assert body["counts"] == {
+        "approved": 1,
+        "needs_review": 1,
+        "rejected": 1,
+        "undecided": 0,
+    }
+
+    by_number = await client.get("/invoices", params={"q": "INV-BLK-1"}, headers=headers)
+    assert [i["invoice_id"] for i in by_number.json()["items"]] == [ids["REJECTED"]]
+
+    by_vendor = await client.get("/invoices", params={"q": "blocked"}, headers=headers)
+    assert [i["invoice_id"] for i in by_vendor.json()["items"]] == [ids["REJECTED"]]
+
+    no_match = await client.get("/invoices", params={"q": "nothing-here"}, headers=headers)
+    assert no_match.json()["items"] == []
+    assert no_match.json()["counts"]["approved"] == 0
+
+
+@pytest.mark.asyncio
 async def test_get_invoice_payload_includes_audit_and_three_way_not_implemented(
     client: AsyncClient, session_factory, storage_root
 ) -> None:

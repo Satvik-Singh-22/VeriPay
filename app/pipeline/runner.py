@@ -171,10 +171,17 @@ async def run_invoice(
     policy: Policy,
     *,
     ocr_engine: OcrEngine | None = None,
+    reset_stale: bool = True,
 ) -> list[JobOutcome]:
-    """Run every pending stage for one invoice in pipeline order."""
+    """Run every pending stage for one invoice in pipeline order.
+
+    ``reset_stale`` releases jobs left in ``running`` by a crashed worker. Callers
+    that run beside a live worker pass ``False`` so they cannot disturb jobs that
+    belong to another invoice.
+    """
     jobs = JobRepository(session)
-    await jobs.reset_stale_running(stale_after_seconds=0)
+    if reset_stale:
+        await jobs.reset_stale_running(stale_after_seconds=0)
     outcomes: list[JobOutcome] = []
     while True:
         pending = sorted(

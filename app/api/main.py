@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app.api.deps import PolicyDep, SessionDep, policy_dependency
@@ -22,6 +24,11 @@ __all__ = ["app", "policy_dependency"]
 configure_logging()
 
 app = FastAPI(title="VeriPay Invoice Processing")
+app.mount(
+    "/static",
+    StaticFiles(directory=str(Path(__file__).parent / "static")),
+    name="static",
+)
 app.include_router(review_router)
 app.include_router(ui_router)
 
