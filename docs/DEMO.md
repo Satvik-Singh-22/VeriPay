@@ -6,6 +6,42 @@ decisions only — it never releases money.
 
 ---
 
+## One-command showcase
+
+For a quick, repeatable demo of the whole pipeline, run:
+
+```bash
+python -m scripts.demo
+```
+
+The script generates 17 mock invoices in `var/demo/pdfs/` (native text, a two-page invoice, a
+different letterhead layout, image-only scans, split-PO slices, a duplicate pair, blocked/pending
+vendors, a closed and a cancelled PO, a credit note and a corrupt file), creates an isolated
+database and storage under `var/demo/`, loads the reference vendors and POs, and runs every PDF
+through intake, OCR, extraction, normalisation, evidence and the deterministic decision engine.
+
+It prints one line per document and writes:
+
+- `var/demo/report.md` — the decision table, extracted fields and audit trails;
+- `var/demo/report.json` — the same result for tooling.
+
+The command exits non-zero if any document misses its expected decision or reason codes. It leaves
+the database in place; add `--serve` to open the reviewer UI immediately:
+
+```bash
+python -m scripts.demo --serve          # http://localhost:8000/login
+```
+
+Sign in with `reviewer` / `reviewer-token` (or the tokens in your `AUTH_TOKENS`). The queue at
+`/review` contains every generated case. Re-running the script starts from a clean demo database;
+the development database and the manual walkthrough below are untouched.
+
+The letterhead, two-page and duplicate-pair builders live in `scripts/demo_invoices.py`; the
+remaining documents reuse the labelled fixture builders so the expected outcomes stay aligned with
+the metrics run.
+
+---
+
 ## 0. Setup (one terminal, from the repository root)
 
 ```bash
@@ -72,15 +108,32 @@ drain
 Expected: `APPROVED`, reason code `ALL_CHECKS_PASSED`. Open
 `http://localhost:8000/review/<invoice_id>` and check:
 
-- **Original document** renders the preserved PDF.
-- **Extracted fields** show `INV-1042`, `2026-11-15`, `PO-50021`, `INR`, `59000.00`.
-- **PO candidates & matching** show `PO-50021` selected with basis `exact`.
+- **Original document** renders the preserved PDF; page links jump to the source page.
+- The decision stamp reads **Approved**, with the canonical `APPROVED` code and policy version in
+  small print.
+- The stage rail marks all seven stages done, from **Received** to **Decision**.
+- **Findings** says nothing is flagged.
+- **Extracted fields** show `INV-1042`, `2026-11-15`, `PO-50021`, `INR`, `59000.00`, each with a
+  confidence meter and a source check.
+- **PO candidates** show `PO-50021` selected with basis `exact`.
 - **Financial analysis** shows the 50,000 subtotal, 9,000 tax and 59,000 total.
 - **Validation summary** has failed count 0.
 - **Audit trail** ends with the `decided` stage.
 
 The result-only view is at `http://localhost:8000/invoices/<invoice_id>/result`; the raw audit
 trail is `GET /invoices/<invoice_id>/audit` with the bearer token.
+
+### From the browser — drop-in upload
+
+The queue is also the intake desk. Sign in at `http://localhost:8000/login` as
+`reviewer` / `reviewer-token`, open `/review`, then drag a PDF onto **Drop a PDF invoice here**
+(or use **Choose a PDF**). The file is typed, read, checked and decided in the request, and the
+browser opens its case when the pipeline finishes. A non-PDF, an empty file or a file over the
+intake limit is refused before an invoice row is created.
+
+The same page shows the decision mix for the current filter, a **Work the N awaiting review**
+shortcut, search by invoice number / vendor / id, 25-row paging, and one card per invoice at phone
+width. The interface ships its own OFL fonts under `app/api/static/fonts/`, so it needs no network.
 
 ---
 
@@ -97,8 +150,9 @@ Expected: `NEEDS_REVIEW` with `FIELD_MISSING`, `FIELD_LOW_CONFIDENCE`, `PO_NOT_F
 Resolve it in the UI:
 
 1. Log in at `http://localhost:8000/login` as `reviewer` / `reviewer-token`.
-2. Open the invoice from `/review`.
-3. Under **Correct a field**, submit:
+2. Open the invoice from `/review`. **Findings** lists the missing and low-confidence fields first.
+3. Use **Correct** beside each missing field, or open **Advanced — correct a field with raw JSON**
+   and submit:
 
    ```json
    {"vendor.name":"ABC Supplies Pvt Ltd","invoice_number":"INV-2042","invoice_date":"2026-11-15","currency":"INR","grand_total":"59000.00","po_number":"PO-50021"}
@@ -108,9 +162,10 @@ Resolve it in the UI:
 
 4. The correction creates a **new extraction version**, re-runs evidence and the decision
    engine, and appends audit events. The page should now show `APPROVED`.
-5. Optionally log in as `approver` / `approver-token` and record the resolution with
-   **Resolution → Approve** and a reason. The recorded status becomes `approved`; no payment is
-   released.
+5. Optionally log in as `approver` / `approver-token` and record the resolution with the sticky
+   **Approve** button and a reason. The bar explains why approval is unavailable when the role,
+   self-correction, two-approver threshold or a rejected decision blocks it. The recorded status
+   becomes `approved`; no payment is released.
 
 ---
 

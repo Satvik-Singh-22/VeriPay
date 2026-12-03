@@ -50,6 +50,21 @@ uvicorn app.api.main:app --reload
 
 ---
 
+## Try the showcase
+
+```bash
+python -m scripts.demo            # generate mock PDFs, run the pipeline, write var/demo/report.md
+python -m scripts.demo --serve    # ... and open the reviewer UI at http://localhost:8000/login
+```
+
+The showcase uses an isolated database and storage under `var/demo/`, so it never touches your
+development data. It generates 17 varied PDFs (native text, a two-page invoice, a different
+letterhead, scanned images, split-PO slices, duplicates and rejection cases), runs each one through
+the real pipeline, checks the expected decision and reason codes, and leaves the cases browsable in
+the reviewer interface. See `docs/DEMO.md` for the full walkthrough.
+
+---
+
 ## Run commands
 
 ```bash
@@ -102,6 +117,28 @@ Both import the neutral `contracts` package. The `decide()` function is a pure f
   stages, actors, results and reason codes only.
 - Encrypted local storage is optional. Set `STORAGE_ENCRYPTION_KEY` to a Fernet key and install
   the `cryptography` package to encrypt PDFs at rest; without it, files are stored `0600`.
+
+## Reviewer interface
+
+The server-rendered reviewer UI lives at `/login` and `/review`; the JSON API stays available for
+clients. It is a decision workbench, not a payment screen:
+
+- **Queue** (`/review`): drop a single PDF to run the pipeline and open its case, or browse the
+  ledger. Decision counts cover the whole filtered set; search matches invoice number, vendor or
+  invoice id; filters cover stage, decision, vendor and received date. 25 rows per page, with a
+  card layout on phones.
+- **Case** (`/review/{id}`): source PDF beside the findings, extracted fields with confidence
+  meters and source-page links, line items, PO candidates, financial reconciliation, duplicates,
+  validation, audit timeline and review history. Corrections and PO selection open small dialogs;
+  the raw JSON forms stay under **Advanced**.
+- **Role-aware resolution bar**: approve is disabled with the reason (reviewer role,
+  self-correction, two-approver threshold, rejected decision or already resolved). The server
+  rules are unchanged; the bar only explains them.
+- **Static assets**: `app/api/static/` holds the design system (`css/app.css`), progressive
+  enhancement (`js/app.js`) and self-hosted OFL fonts (`fonts/`, with licences). No third-party
+  CDN is contacted at runtime.
+
+The UI calls the same intake and pipeline as the API. It never releases or triggers a payment.
 
 ## Data retention
 
